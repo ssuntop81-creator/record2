@@ -1,0 +1,1720 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F7F3E9">
+<title>나의 다이어리</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #F7F3E9;
+  color: #665744;
+  font-family: "Malgun Gothic", sans-serif;
+}
+
+button, input, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button { cursor: pointer; }
+
+/* 상단 메뉴 */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 15px;
+  position: relative;
+}
+
+nav {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+nav button, .move button {
+  border: 1px solid #DCCDB8;
+  background: #FFFDF8;
+  border-radius: 20px;
+  padding: 10px 20px;
+}
+
+nav button.active {
+  background: #92775D;
+  color: white;
+  border-color: #92775D;
+}
+
+.settings-wrap {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.settings-btn {
+  width: 39px;
+  height: 39px;
+  border: 1px solid #DCCDB8;
+  background: #FFFDF8;
+  border-radius: 50%;
+  font-size: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-menu {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 47px;
+  width: 175px;
+  background: #FFFCF5;
+  border: 1px solid #E6DAC8;
+  border-radius: 12px;
+  box-shadow: 0 5px 18px #806D502B;
+  z-index: 30;
+  overflow: hidden;
+}
+
+.settings-menu.show { display: block; }
+
+.settings-menu button {
+  display: block;
+  width: 100%;
+  padding: 13px 15px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+}
+
+.settings-menu button:hover {
+  background: #F2EADB;
+}
+
+.settings-menu button + button {
+  border-top: 1px solid #EEE5D8;
+}
+
+.settings-menu .danger {
+  color: #C05A50;
+}
+
+/* 기본 레이아웃 */
+
+main {
+  max-width: 650px;
+  margin: 10px auto;
+  padding: 0 15px 35px;
+}
+
+.panel {
+  background: #FFFCF5;
+  border: 1px solid #E6DAC8;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 5px 15px #8A765015;
+}
+
+#notebook, #tips {
+  display: none;
+}
+
+/* 달력 */
+
+.month-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.month-title h2 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+  font-size: 24px;
+}
+
+.month-title button {
+  border: none;
+  background: transparent;
+  font-size: 25px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 12px;
+  padding: 10px 0;
+  color: #A18D75;
+}
+
+.day {
+  min-height: 76px;
+  border: 1px solid #EEE5D8;
+  background: #FFFDF9;
+  border-radius: 7px;
+  padding: 7px 2px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.day:hover { background: #F2EADB; }
+
+.day.today {
+  border: 1.5px solid #A78A68;
+}
+
+.day.selected {
+  background: #EDE1D0;
+  border: 1.5px solid #A78A68;
+}
+
+.day.empty {
+  background: transparent;
+  border: none;
+  cursor: default;
+}
+
+.day-number { font-size: 13px; }
+
+.weight {
+  display: block;
+  font-size: 11px;
+  color: #96734E;
+  margin-top: 9px;
+  font-weight: bold;
+}
+
+/* 기록장 */
+
+.paper {
+  position: relative;
+  perspective: 1200px;
+  background: #FFFCF4;
+  border: 1px solid #E1D4C0;
+  border-radius: 5px 15px 15px 5px;
+  padding: 28px 22px;
+  box-shadow: 5px 7px 18px #806D501C,
+              inset 8px 0 12px #B49D7810;
+  touch-action: pan-y;
+  overflow: visible;
+}
+
+.paper-date {
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  margin-bottom: 28px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #E6D8C3;
+}
+
+.weight-area {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.weight-area label { font-size: 15px; }
+
+.weight-area input {
+  width: 110px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #B9A58B;
+  padding: 8px;
+  text-align: right;
+  font-size: 22px;
+  outline: none;
+}
+
+.color-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0 15px;
+  margin-bottom: 5px;
+  border-top: 1px solid #E8DDCC;
+  border-bottom: 1px solid #E8DDCC;
+}
+
+.color-toolbar span {
+  font-size: 12px;
+  color: #A18D75;
+  margin-right: 3px;
+}
+
+.color-btn {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 2px solid #E4D8C8;
+  cursor: pointer;
+  padding: 0;
+}
+
+.color-btn:active { transform: scale(0.9); }
+
+.color-btn.selected-color {
+  outline: 2px solid #92775D;
+  outline-offset: 3px;
+}
+
+.memo-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.memo-line {
+  width: 100%;
+  min-height: 27px;
+  border: none;
+  border-bottom: 1px solid #E8DDCC;
+  background: transparent;
+  outline: none;
+  padding: 4px 2px;
+  font-size: 15px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.memo-line:empty::before { content: ""; }
+
+.move {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  gap: 5px;
+}
+
+.move button { padding: 10px 15px; }
+
+#saveDay {
+  background: #92775D;
+  color: white;
+  border-color: #92775D;
+  font-weight: bold;
+}
+
+/* 팁 화면 */
+
+.tips-panel {
+  background: #FFFCF5;
+  border: 1px solid #E6DAC8;
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 5px 15px #8A765015;
+}
+
+.tips-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.tips-heading h2 {
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: normal;
+  margin: 0;
+}
+
+.new-tip-btn {
+  border: 1px solid #DCCDB8;
+  background: #F7F1E7;
+  color: #806B53;
+  border-radius: 20px;
+  padding: 8px 15px;
+  font-size: 13px;
+}
+
+.tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+}
+
+.tip-item {
+  width: 100%;
+  padding: 13px 14px;
+  text-align: left;
+  border: 1px solid #EEE5D8;
+  border-radius: 8px;
+  background: #FFFDF9;
+}
+
+.tip-item.selected {
+  background: #EDE1D0;
+  border-color: #B9A58B;
+}
+
+.tip-item-title {
+  display: block;
+  font-size: 14px;
+  font-weight: bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tip-item-preview {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #A18D75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tip-empty {
+  text-align: center;
+  padding: 22px 10px;
+  color: #A18D75;
+  font-size: 13px;
+  border: 1px dashed #E6DAC8;
+  border-radius: 8px;
+}
+
+.tip-editor {
+  border-top: 1px solid #E6DAC8;
+  padding-top: 17px;
+}
+
+.tip-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+
+.tip-title-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-bottom: 1px solid #DCCDB8;
+  background: transparent;
+  padding: 10px 3px;
+  font-size: 17px;
+  font-weight: bold;
+  outline: none;
+}
+
+.tip-title-input::placeholder {
+  color: #B7A58E;
+  font-weight: normal;
+}
+
+.tip-save-btn {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 20px;
+  background: #92775D;
+  color: white;
+  padding: 9px 17px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.tip-body {
+  width: 100%;
+  min-height: 300px;
+  resize: vertical;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 10px 3px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #665744;
+}
+
+.tip-body::placeholder { color: #B7A58E; }
+
+.tip-editor-hint {
+  font-size: 11px;
+  color: #B09D85;
+  text-align: right;
+  padding: 0 3px 5px;
+}
+
+/* 책장 넘김 효과 */
+
+.page-turn-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  box-shadow: 0 5px 20px #5B49352B;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.page-turn-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to left,
+    #D9CBB5 0%,
+    #FFFCF4 12%,
+    #F3EBDD 100%
+  );
+  transform: rotateY(180deg) translateZ(1px);
+  backface-visibility: hidden;
+}
+
+.page-turn-overlay.turn-next {
+  transform-origin: left center;
+  animation: turnNext 0.65s ease-in forwards;
+}
+
+.page-turn-overlay.turn-prev {
+  transform-origin: right center;
+  animation: turnPrev 0.65s ease-in forwards;
+}
+
+@keyframes turnNext {
+  0% { transform: rotateY(0deg); }
+  40% { box-shadow: 12px 5px 25px #5B493535; }
+  100% {
+    transform: rotateY(-180deg);
+    box-shadow: 0 0 0 transparent;
+  }
+}
+
+@keyframes turnPrev {
+  0% { transform: rotateY(0deg); }
+  40% { box-shadow: -12px 5px 25px #5B493535; }
+  100% {
+    transform: rotateY(180deg);
+    box-shadow: 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-turn-overlay.turn-next,
+  .page-turn-overlay.turn-prev {
+    animation-duration: 0.15s;
+  }
+}
+
+@media(max-width:480px) {
+  .topbar { padding: 10px 55px 10px 10px; }
+  nav { gap: 6px; }
+  nav button { padding: 9px 15px; font-size: 13px; }
+  .settings-wrap { right: 12px; }
+  .settings-btn { width: 36px; height: 36px; }
+  .day { min-height: 65px; }
+  .paper { padding: 23px 16px; }
+  .weight { font-size: 10px; }
+  .move button { padding: 9px 10px; font-size: 12px; }
+  .tip-body { min-height: 260px; }
+}
+</style>
+</head>
+
+<body>
+
+<header class="topbar">
+  <nav>
+    <button id="calendarTab" class="active">월별</button>
+    <button id="notebookTab">기록</button>
+    <button id="tipsTab">팁</button>
+  </nav>
+
+  <div class="settings-wrap">
+    <button class="settings-btn" id="settingsBtn"
+      aria-label="설정">⚙</button>
+
+    <div class="settings-menu" id="settingsMenu">
+      <button id="backupBtn">↓ 백업하기</button>
+      <button id="restoreBtn">↑ 복원하기</button>
+      <button id="clearBtn" class="danger">모든 데이터 지우기</button>
+    </div>
+
+    <input type="file" id="restoreFile"
+      accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<main>
+
+<!-- 월별 달력 -->
+
+<section id="calendar">
+  <div class="panel">
+
+    <div class="month-title">
+      <button id="prevMonth">‹</button>
+      <h2 id="monthLabel"></h2>
+      <button id="nextMonth">›</button>
+    </div>
+
+    <div class="calendar" id="calendarGrid"></div>
+  </div>
+</section>
+
+<!-- 날짜별 기록 -->
+
+<section id="notebook">
+  <div class="paper" id="paper">
+
+    <div class="weight-area">
+      <label id="paperDate"></label>
+      <div>
+        <input id="weightInput" type="number"
+          step="0.1" min="0" placeholder="0.0">
+        <span>kg</span>
+      </div>
+    </div>
+
+    <div class="color-toolbar">
+      <span>글씨 색상</span>
+
+      <button class="color-btn selected-color"
+        data-color="#665744"
+        style="background:#665744"
+        aria-label="기본 색상"></button>
+
+      <button class="color-btn"
+        data-color="#D9534F"
+        style="background:#D9534F"
+        aria-label="빨강"></button>
+
+      <button class="color-btn"
+        data-color="#D58B42"
+        style="background:#D58B42"
+        aria-label="주황"></button>
+
+      <button class="color-btn"
+        data-color="#6D966B"
+        style="background:#6D966B"
+        aria-label="초록"></button>
+
+      <button class="color-btn"
+        data-color="#6486B2"
+        style="background:#6486B2"
+        aria-label="파랑"></button>
+
+      <button class="color-btn"
+        data-color="#A47BA8"
+        style="background:#A47BA8"
+        aria-label="보라"></button>
+    </div>
+
+    <div class="memo-lines" id="memoLines"></div>
+  </div>
+
+  <div class="move">
+    <button id="prevDay">← 이전 날짜</button>
+    <button id="saveDay">저장</button>
+    <button id="nextDay">다음 날짜 →</button>
+  </div>
+</section>
+
+<!-- 팁 -->
+
+<section id="tips">
+  <div class="tips-panel">
+
+    <div class="tips-heading">
+      <h2>나의 다이어트 팁</h2>
+      <button class="new-tip-btn" id="newTipBtn">＋ 새 팁</button>
+    </div>
+
+    <div class="tip-list" id="tipList"></div>
+
+    <div class="tip-editor">
+      <div class="tip-title-row">
+        <input class="tip-title-input" id="tipTitle"
+          type="text" placeholder="제목을 입력하세요">
+
+        <button class="tip-save-btn" id="saveTipBtn">저장</button>
+      </div>
+
+      <textarea class="tip-body" id="tipBody"
+        placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></textarea>
+
+      <div class="tip-editor-hint" id="tipHint">
+        나만의 다이어트 메모
+      </div>
+    </div>
+
+  </div>
+</section>
+
+</main>
+
+<script>
+
+/* 기본 데이터 */
+
+const today = new Date();
+today.setHours(0,0,0,0);
+
+let selectedDate = new Date(today);
+
+let currentMonth = new Date(
+  today.getFullYear(),
+  today.getMonth(),
+  1
+);
+
+const STORAGE_KEY = "myDiaryRecords";
+const TIPS_KEY = "myDiaryTips";
+const HTML_PREFIX = "__DIARY_HTML__";
+
+function readStorage(keyName, fallback) {
+  try {
+    const value = localStorage.getItem(keyName);
+    return value ? JSON.parse(value) : fallback;
+  } catch(error) {
+    return fallback;
+  }
+}
+
+const records = readStorage(STORAGE_KEY, {});
+let tips = readStorage(TIPS_KEY, []);
+
+if(!Array.isArray(tips)) tips = [];
+
+const save = () => {
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(records)
+  );
+};
+
+function saveTips() {
+  localStorage.setItem(
+    TIPS_KEY,
+    JSON.stringify(tips)
+  );
+}
+
+const key = date => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth()+1).padStart(2,"0");
+  const d = String(date.getDate()).padStart(2,"0");
+  return `${y}-${m}-${d}`;
+};
+
+function getRecord() {
+  const dateKey = key(selectedDate);
+
+  if(!records[dateKey]) {
+    records[dateKey] = {weight:"",memo:[]};
+  }
+
+  if(!records[dateKey].memo) {
+    records[dateKey].memo = [];
+  }
+
+  return records[dateKey];
+}
+
+/* 탭 이동 */
+
+function showTab(tab) {
+  document.getElementById("calendar").style.display =
+    tab === "calendar" ? "block" : "none";
+
+  document.getElementById("notebook").style.display =
+    tab === "notebook" ? "block" : "none";
+
+  document.getElementById("tips").style.display =
+    tab === "tips" ? "block" : "none";
+
+  document.getElementById("calendarTab")
+    .classList.toggle("active", tab === "calendar");
+
+  document.getElementById("notebookTab")
+    .classList.toggle("active", tab === "notebook");
+
+  document.getElementById("tipsTab")
+    .classList.toggle("active", tab === "tips");
+}
+
+/* 설정 메뉴 */
+
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsMenu = document.getElementById("settingsMenu");
+
+settingsBtn.addEventListener("click",e => {
+  e.stopPropagation();
+  settingsMenu.classList.toggle("show");
+});
+
+settingsMenu.addEventListener("click",e => {
+  e.stopPropagation();
+});
+
+document.addEventListener("click",() => {
+  settingsMenu.classList.remove("show");
+});
+
+/* 달력 */
+
+function renderCalendar() {
+  const year = currentMonth.getFullYear();
+  const month = currentMonth.getMonth();
+
+  document.getElementById("monthLabel").textContent =
+    `${year}년 ${month+1}월`;
+
+  const grid = document.getElementById("calendarGrid");
+  grid.innerHTML = "";
+
+  ["일","월","화","수","목","금","토"].forEach(day => {
+    const el = document.createElement("div");
+    el.className = "weekday";
+    el.textContent = day;
+    grid.appendChild(el);
+  });
+
+  const firstDay = new Date(year,month,1).getDay();
+  const lastDate = new Date(year,month+1,0).getDate();
+
+  for(let i=0;i<firstDay;i++) {
+    const empty = document.createElement("div");
+    empty.className = "day empty";
+    grid.appendChild(empty);
+  }
+
+  for(let d=1;d<=lastDate;d++) {
+    const date = new Date(year,month,d);
+    const dateKey = key(date);
+    const record = records[dateKey] || {};
+
+    const cell = document.createElement("div");
+    cell.className = "day";
+
+    if(dateKey === key(today)) {
+      cell.classList.add("today");
+    }
+
+    if(dateKey === key(selectedDate)) {
+      cell.classList.add("selected");
+    }
+
+    const number = document.createElement("div");
+    number.className = "day-number";
+    number.textContent = d;
+    cell.appendChild(number);
+
+    if(record.weight) {
+      const weight = document.createElement("span");
+      weight.className = "weight";
+      weight.textContent = record.weight + "kg";
+      cell.appendChild(weight);
+    }
+
+    cell.addEventListener("click",() => {
+      selectedDate = new Date(date);
+      renderNotebook();
+      renderCalendar();
+      showTab("notebook");
+    });
+
+    grid.appendChild(cell);
+  }
+}
+
+/* 글씨 색상 복원 */
+
+const allowedColors = [
+  "#665744",
+  "#D9534F",
+  "#D58B42",
+  "#6D966B",
+  "#6486B2",
+  "#A47BA8"
+];
+
+const colorMap = {
+  "#665744": "rgb(102, 87, 68)",
+  "#D9534F": "rgb(217, 83, 79)",
+  "#D58B42": "rgb(213, 139, 66)",
+  "#6D966B": "rgb(109, 150, 107)",
+  "#6486B2": "rgb(100, 134, 178)",
+  "#A47BA8": "rgb(164, 123, 168)"
+};
+
+function normalizeColor(color) {
+  if(!color) return null;
+
+  const value = color.replace(/\s/g,"").toLowerCase();
+
+  for(const hex of allowedColors) {
+    if(value === hex.toLowerCase()) return hex;
+
+    const rgb = colorMap[hex].replace(/\s/g,"").toLowerCase();
+
+    if(value === rgb) return hex;
+  }
+
+  return null;
+}
+
+function renderMemoContent(area,value) {
+  if(typeof value === "string" &&
+     value.startsWith(HTML_PREFIX)) {
+
+    const html = value.slice(HTML_PREFIX.length);
+
+    const template = document.createElement("template");
+    template.innerHTML = html;
+
+    template.content.querySelectorAll("*").forEach(el => {
+
+      if(el.tagName !== "SPAN") {
+        el.replaceWith(
+          document.createTextNode(el.textContent || "")
+        );
+        return;
+      }
+
+      const color = normalizeColor(el.style.color);
+
+      if(color) {
+        el.setAttribute("style",`color:${color}`);
+      } else {
+        el.removeAttribute("style");
+      }
+
+      [...el.attributes].forEach(attr => {
+        if(attr.name !== "style") {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+
+    area.appendChild(template.content);
+
+  } else {
+    area.textContent = value || "";
+  }
+}
+
+function saveMemoLine(index,area) {
+  getRecord().memo[index] =
+    HTML_PREFIX + area.innerHTML;
+
+  save();
+}
+
+/* 기록 화면 */
+
+function renderNotebook() {
+  const dateKey = key(selectedDate);
+  const record = records[dateKey] || {memo:[]};
+
+  const days = [
+    "일요일","월요일","화요일","수요일",
+    "목요일","금요일","토요일"
+  ];
+
+  document.getElementById("paperDate").textContent =
+    `${selectedDate.getFullYear()}년 ${selectedDate.getMonth()+1}월 ${selectedDate.getDate()}일 · ${days[selectedDate.getDay()]}`;
+
+  document.getElementById("weightInput").value =
+    record.weight || "";
+
+  const lines = document.getElementById("memoLines");
+  lines.innerHTML = "";
+
+  for(let i=0;i<12;i++) {
+
+    const area = document.createElement("div");
+
+    area.className = "memo-line";
+    area.contentEditable = "true";
+    area.setAttribute("role","textbox");
+    area.setAttribute("aria-label",`메모 ${i+1}번째 줄`);
+
+    renderMemoContent(area,record.memo?.[i]);
+
+    area.addEventListener("input",() => {
+      saveMemoLine(i,area);
+    });
+
+    area.addEventListener("focus",() => {
+      applyTypingColor(area);
+    });
+
+    area.addEventListener("keydown",e => {
+
+      const selection = window.getSelection();
+
+      if(!selection || !selection.isCollapsed) return;
+      if(!selection.rangeCount) return;
+
+      const range = selection.getRangeAt(0);
+
+      if(!area.contains(range.startContainer)) return;
+
+      if(e.key === "Enter") {
+
+        e.preventDefault();
+
+        const splitRange = range.cloneRange();
+        splitRange.setEnd(area,area.childNodes.length);
+
+        const fragment = splitRange.extractContents();
+
+        const suffix = document.createElement("div");
+        suffix.appendChild(fragment);
+
+        const currentRecord = getRecord();
+
+        for(let j=14;j>i+1;j--) {
+          currentRecord.memo[j] =
+            currentRecord.memo[j-1] || "";
+        }
+
+        currentRecord.memo[i] =
+          HTML_PREFIX + area.innerHTML;
+
+        currentRecord.memo[i+1] =
+          HTML_PREFIX + suffix.innerHTML;
+
+        save();
+        renderNotebook();
+
+        const next =
+          document.querySelectorAll(".memo-line")[i+1];
+
+        if(next) {
+          next.focus();
+
+          const newRange = document.createRange();
+          newRange.setStart(next,0);
+          newRange.collapse(true);
+
+          const newSelection = window.getSelection();
+          newSelection.removeAllRanges();
+          newSelection.addRange(newRange);
+
+          applyTypingColor(next);
+        }
+
+        return;
+      }
+
+      if(e.key === "Backspace") {
+
+        const before = document.createRange();
+
+        before.selectNodeContents(area);
+        before.setEnd(range.startContainer,range.startOffset);
+
+        if(before.toString() === "" && i > 0) {
+
+          e.preventDefault();
+
+          const currentRecord = getRecord();
+
+          const allAreas =
+            document.querySelectorAll(".memo-line");
+
+          const previous = allAreas[i-1];
+
+          currentRecord.memo[i-1] =
+            HTML_PREFIX +
+            previous.innerHTML +
+            area.innerHTML;
+
+          for(let j=i;j<14;j++) {
+            currentRecord.memo[j] =
+              currentRecord.memo[j+1] || "";
+          }
+
+          currentRecord.memo[14] = "";
+
+          save();
+          renderNotebook();
+
+          const target =
+            document.querySelectorAll(".memo-line")[i-1];
+
+          if(target) {
+            target.focus();
+
+            const newRange = document.createRange();
+            newRange.selectNodeContents(target);
+            newRange.collapse(false);
+
+            const newSelection = window.getSelection();
+            newSelection.removeAllRanges();
+            newSelection.addRange(newRange);
+          }
+        }
+      }
+    });
+
+    lines.appendChild(area);
+  }
+}
+
+/* 글씨 입력 색상 */
+
+let selectedColor = "#665744";
+
+function applyTypingColor(area) {
+  area.focus();
+
+  const selection = window.getSelection();
+
+  if(!selection) return;
+
+  const range = document.createRange();
+  range.selectNodeContents(area);
+  range.collapse(false);
+
+  selection.removeAllRanges();
+  selection.addRange(range);
+
+  document.execCommand("styleWithCSS",false,true);
+  document.execCommand("foreColor",false,selectedColor);
+}
+
+/* 글씨 색상 변경 */
+
+document.querySelectorAll(".color-btn").forEach(button => {
+
+  button.addEventListener("mousedown",e => {
+    e.preventDefault();
+  });
+
+  button.addEventListener("click",() => {
+
+    const color = button.dataset.color;
+
+    selectedColor = color;
+
+    document.querySelectorAll(".color-btn").forEach(btn => {
+      btn.classList.toggle(
+        "selected-color",
+        btn.dataset.color === color
+      );
+    });
+
+    const selection = window.getSelection();
+    const memoLines = document.getElementById("memoLines");
+
+    if(!selection || !selection.rangeCount) return;
+
+    const range = selection.getRangeAt(0);
+
+    if(!memoLines.contains(range.commonAncestorContainer)) return;
+
+    document.execCommand("styleWithCSS",false,true);
+
+    if(!selection.isCollapsed && selection.toString()) {
+
+      document.execCommand("foreColor",false,color);
+
+      document.querySelectorAll(".memo-line").forEach((area,index) => {
+        saveMemoLine(index,area);
+      });
+
+    } else {
+      document.execCommand("foreColor",false,color);
+    }
+  });
+});
+
+/* 체중 저장 */
+
+document.getElementById("weightInput")
+  .addEventListener("input",e => {
+    getRecord().weight = e.target.value;
+    save();
+    renderCalendar();
+  });
+
+/* 상단 탭 */
+
+document.getElementById("calendarTab")
+  .addEventListener("click",() => {
+    renderCalendar();
+    showTab("calendar");
+  });
+
+document.getElementById("notebookTab")
+  .addEventListener("click",() => {
+    renderNotebook();
+    showTab("notebook");
+  });
+
+document.getElementById("tipsTab")
+  .addEventListener("click",() => {
+    renderTipList();
+    showTab("tips");
+  });
+
+/* 월 이동 */
+
+document.getElementById("prevMonth")
+  .addEventListener("click",() => {
+    currentMonth.setMonth(currentMonth.getMonth()-1);
+    renderCalendar();
+  });
+
+document.getElementById("nextMonth")
+  .addEventListener("click",() => {
+    currentMonth.setMonth(currentMonth.getMonth()+1);
+    renderCalendar();
+  });
+
+/* 기록 저장 및 날짜 이동 */
+
+document.getElementById("saveDay")
+  .addEventListener("click",() => {
+    save();
+    renderCalendar();
+    showTab("calendar");
+  });
+
+document.getElementById("prevDay")
+  .addEventListener("click",() => {
+
+    selectedDate.setDate(selectedDate.getDate()-1);
+
+    currentMonth = new Date(
+      selectedDate.getFullYear(),
+      selectedDate.getMonth(),1
+    );
+
+    renderNotebook();
+    renderCalendar();
+  });
+
+document.getElementById("nextDay")
+  .addEventListener("click",() => {
+
+    selectedDate.setDate(selectedDate.getDate()+1);
+
+    currentMonth = new Date(
+      selectedDate.getFullYear(),
+      selectedDate.getMonth(),1
+    );
+
+    renderNotebook();
+    renderCalendar();
+  });
+
+/* 팁 목록 */
+
+let selectedTipId = null;
+
+function renderTipList() {
+  const list = document.getElementById("tipList");
+  list.innerHTML = "";
+
+  if(tips.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "tip-empty";
+    empty.textContent = "아직 저장된 팁이 없어요. 새 팁을 만들어 보세요.";
+    list.appendChild(empty);
+    return;
+  }
+
+  tips.forEach(tip => {
+    const button = document.createElement("button");
+    button.className = "tip-item";
+
+    if(tip.id === selectedTipId) {
+      button.classList.add("selected");
+    }
+
+    const title = document.createElement("span");
+    title.className = "tip-item-title";
+    title.textContent = tip.title || "제목 없음";
+
+    const preview = document.createElement("span");
+    preview.className = "tip-item-preview";
+    preview.textContent = tip.body || "내용 없음";
+
+    button.appendChild(title);
+    button.appendChild(preview);
+
+    button.addEventListener("click",() => {
+      openTip(tip.id);
+    });
+
+    list.appendChild(button);
+  });
+}
+
+/* 팁 열기 */
+
+function openTip(id) {
+  const tip = tips.find(item => item.id === id);
+
+  if(!tip) return;
+
+  selectedTipId = id;
+
+  document.getElementById("tipTitle").value =
+    tip.title || "";
+
+  document.getElementById("tipBody").value =
+    tip.body || "";
+
+  document.getElementById("tipHint").textContent =
+    "저장된 팁";
+
+  renderTipList();
+}
+
+/* 새 팁 */
+
+document.getElementById("newTipBtn")
+  .addEventListener("click",() => {
+
+    selectedTipId = null;
+
+    document.getElementById("tipTitle").value = "";
+    document.getElementById("tipBody").value = "";
+
+    document.getElementById("tipHint").textContent =
+      "새로운 팁 작성 중";
+
+    renderTipList();
+
+    document.getElementById("tipTitle").focus();
+  });
+
+/* 팁 저장 */
+
+document.getElementById("saveTipBtn")
+  .addEventListener("click",() => {
+
+    const title =
+      document.getElementById("tipTitle").value.trim();
+
+    const body =
+      document.getElementById("tipBody").value;
+
+    if(!title && !body.trim()) {
+      alert("제목이나 내용을 입력해 주세요.");
+      return;
+    }
+
+    if(selectedTipId) {
+
+      const tip = tips.find(item => item.id === selectedTipId);
+
+      if(tip) {
+        tip.title = title || "제목 없음";
+        tip.body = body;
+        tip.updatedAt = new Date().toISOString();
+      }
+
+    } else {
+
+      const newTip = {
+        id: Date.now().toString() + Math.random().toString(36).slice(2),
+        title: title || "제목 없음",
+        body: body,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      tips.unshift(newTip);
+      selectedTipId = newTip.id;
+    }
+
+    saveTips();
+    renderTipList();
+
+    document.getElementById("tipHint").textContent =
+      "저장 완료";
+
+    alert("팁을 저장했어요!");
+  });
+
+/* 백업하기 */
+
+function downloadBackup(data,suffix) {
+
+  const backupData = {
+    app: "MyDiary",
+    version: 2,
+    backupDate: new Date().toISOString(),
+    records: data,
+    tips: tips
+  };
+
+  const json = JSON.stringify(backupData,null,2);
+
+  const blob = new Blob(
+    [json],
+    {type:"application/json;charset=utf-8"}
+  );
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  const date = new Date();
+  const dateText =
+    date.getFullYear() +
+    String(date.getMonth()+1).padStart(2,"0") +
+    String(date.getDate()).padStart(2,"0");
+
+  link.href = url;
+  link.download = `나의다이어리_${dateText}${suffix}.json`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+
+document.getElementById("backupBtn")
+  .addEventListener("click",() => {
+
+    settingsMenu.classList.remove("show");
+
+    try {
+      save();
+      saveTips();
+
+      downloadBackup(records,"_백업");
+
+      alert("다이어리와 팁을 모두 백업했어요!\n안전한 곳에 보관해 주세요.");
+
+    } catch(error) {
+      alert("백업에 실패했어요.\n저장 공간을 확인해 주세요.");
+    }
+  });
+
+/* 복원하기 */
+
+const restoreFile = document.getElementById("restoreFile");
+
+document.getElementById("restoreBtn")
+  .addEventListener("click",() => {
+
+    settingsMenu.classList.remove("show");
+    restoreFile.value = "";
+    restoreFile.click();
+  });
+
+function isValidBackup(data) {
+
+  if(!data || typeof data !== "object") return false;
+  if(data.app !== "MyDiary") return false;
+  if(!data.records || typeof data.records !== "object") return false;
+  if(Array.isArray(data.records)) return false;
+
+  for(const [date,record] of Object.entries(data.records)) {
+
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+
+    if(!record || typeof record !== "object") return false;
+    if(Array.isArray(record)) return false;
+
+    if(record.weight !== undefined &&
+       typeof record.weight !== "string" &&
+       typeof record.weight !== "number") return false;
+
+    if(record.memo !== undefined &&
+       !Array.isArray(record.memo)) return false;
+
+    if(record.memo &&
+       !record.memo.every(v => typeof v === "string")) return false;
+  }
+
+  if(data.tips !== undefined) {
+    if(!Array.isArray(data.tips)) return false;
+
+    if(!data.tips.every(tip =>
+      tip &&
+      typeof tip === "object" &&
+      typeof tip.id === "string" &&
+      typeof tip.title === "string" &&
+      typeof tip.body === "string"
+    )) return false;
+  }
+
+  return true;
+}
+
+restoreFile.addEventListener("change",async e => {
+
+  const file = e.target.files[0];
+
+  if(!file) return;
+
+  try {
+
+    const text = await file.text();
+    const backupData = JSON.parse(text);
+
+    if(!isValidBackup(backupData)) {
+      alert("올바른 다이어리 백업 파일이 아닙니다.");
+      return;
+    }
+
+    const merge = confirm(
+      "복원 방식을 선택해 주세요.\n\n" +
+      "확인 : 기존 기록과 합치기\n" +
+      "취소 : 기존 기록을 모두 교체하기\n\n" +
+      "합치기에서는 백업 파일의 날짜 및 팁 기록이 우선 적용됩니다."
+    );
+
+    if(!merge) {
+      const replaceConfirmed = confirm(
+        "정말 전체 교체할까요?\n\n" +
+        "현재 다이어리와 팁 기록이 백업 파일의 기록으로 바뀝니다.\n" +
+        "복원 직전에 현재 기록은 자동 백업됩니다."
+      );
+
+      if(!replaceConfirmed) return;
+    }
+
+    downloadBackup(records,"_복원전자동백업");
+
+    let newRecords;
+    let newTips;
+
+    if(merge) {
+
+      newRecords = {
+        ...records,
+        ...backupData.records
+      };
+
+      const currentTips = [...tips];
+      const backupTips = backupData.tips || [];
+
+      const tipMap = new Map();
+
+      currentTips.forEach(tip => {
+        tipMap.set(tip.id,tip);
+      });
+
+      backupTips.forEach(tip => {
+        tipMap.set(tip.id,tip);
+      });
+
+      newTips = Array.from(tipMap.values());
+
+    } else {
+
+      newRecords = backupData.records;
+      newTips = backupData.tips || [];
+    }
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(newRecords)
+    );
+
+    localStorage.setItem(
+      TIPS_KEY,
+      JSON.stringify(newTips)
+    );
+
+    Object.keys(records).forEach(date => {
+      delete records[date];
+    });
+
+    Object.assign(records,newRecords);
+
+    tips = newTips;
+    selectedTipId = null;
+
+    renderCalendar();
+    renderNotebook();
+    renderTipList();
+    showTab("calendar");
+
+    alert(
+      merge
+        ? "기존 기록과 백업 기록을 합쳤어요!"
+        : "백업 기록으로 복원이 완료됐어요!"
+    );
+
+  } catch(error) {
+
+    alert(
+      "복원에 실패했어요.\n" +
+      "파일이 손상되었거나 올바른 백업 파일이 아닙니다."
+    );
+
+  }
+
+});
+
+/* 모든 데이터 지우기 */
+
+document.getElementById("clearBtn")
+  .addEventListener("click",() => {
+
+    settingsMenu.classList.remove("show");
+
+    const confirmed = confirm(
+      "정말 모든 데이터를 지울까요?\n\n" +
+      "날짜별 체중, 메모, 팁이 모두 삭제됩니다.\n" +
+      "삭제한 데이터는 복구할 수 없습니다."
+    );
+
+    if(!confirmed) return;
+
+    const finalConfirmed = confirm(
+      "마지막 확인입니다.\n\n" +
+      "모든 데이터를 완전히 삭제할까요?"
+    );
+
+    if(!finalConfirmed) return;
+
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(TIPS_KEY);
+
+    Object.keys(records).forEach(date => {
+      delete records[date];
+    });
+
+    tips = [];
+    selectedTipId = null;
+
+    selectedDate = new Date(today);
+
+    currentMonth = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      1
+    );
+
+    renderCalendar();
+    renderNotebook();
+    renderTipList();
+    showTab("calendar");
+
+    alert("모든 데이터를 삭제했어요.");
+  });
+
+/* 좌우 스와이프 + 책장 넘김 효과 */
+
+let touchStartX = 0;
+let isPageTurning = false;
+
+function turnPage(direction) {
+
+  if(isPageTurning) return;
+
+  isPageTurning = true;
+
+  const paper = document.getElementById("paper");
+
+  const oldPage = paper.cloneNode(true);
+
+  oldPage.removeAttribute("id");
+
+  oldPage.querySelectorAll("[id]").forEach(el => {
+    el.removeAttribute("id");
+  });
+
+  oldPage.setAttribute("aria-hidden","true");
+
+  oldPage.querySelectorAll("[contenteditable]").forEach(el => {
+    el.removeAttribute("contenteditable");
+  });
+
+  oldPage.classList.add("page-turn-overlay");
+
+  selectedDate.setDate(
+    selectedDate.getDate() +
+    (direction === "next" ? 1 : -1)
+  );
+
+  currentMonth = new Date(
+    selectedDate.getFullYear(),
+    selectedDate.getMonth(),
+    1
+  );
+
+  renderNotebook();
+  renderCalendar();
+
+  oldPage.classList.add(
+    direction === "next" ? "turn-next" : "turn-prev"
+  );
+
+  paper.appendChild(oldPage);
+
+  oldPage.addEventListener("animationend",() => {
+    oldPage.remove();
+    isPageTurning = false;
+  },{once:true});
+}
+
+document.getElementById("paper")
+  .addEventListener("touchstart",e => {
+
+    if(isPageTurning) return;
+
+    touchStartX = e.changedTouches[0].screenX;
+
+  },{passive:true});
+
+document.getElementById("paper")
+  .addEventListener("touchend",e => {
+
+    if(isPageTurning) return;
+
+    const diff =
+      e.changedTouches[0].screenX - touchStartX;
+
+    if(window.getSelection().toString().length > 0) return;
+
+    if(Math.abs(diff) > 70) {
+      turnPage(diff < 0 ? "next" : "prev");
+    }
+
+  },{passive:true});
+
+/* 최초 실행 */
+
+renderCalendar();
+renderNotebook();
+renderTipList();
+
+</script>
+
+</body>
+</html>
