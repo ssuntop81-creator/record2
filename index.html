@@ -43,13 +43,13 @@ nav {
 
 nav button, .move button {
   border: 1px solid #DCCDB8;
-  bacround: #FFFDF8;
+  background: #FFFDF8;
   border-radius: 20px;
   padding: 10px 20px;
 }
 
 nav button.active {
-  bacround: #92775D;
+  background: #92775D;
   color: white;
   border-color: #92775D;
 }
@@ -65,7 +65,7 @@ nav button.active {
   width: 39px;
   height: 39px;
   border: 1px solid #DCCDB8;
-  bacround: #FFFDF8;
+  background: #FFFDF8;
   border-radius: 50%;
   font-size: 21px;
   display: flex;
@@ -79,7 +79,7 @@ nav button.active {
   right: 0;
   top: 47px;
   width: 175px;
-  bacround: #FFFCF5;
+  background: #FFFCF5;
   border: 1px solid #E6DAC8;
   border-radius: 12px;
   box-shadow: 0 5px 18px #806D502B;
@@ -94,13 +94,13 @@ nav button.active {
   width: 100%;
   padding: 13px 15px;
   border: none;
-  bacround: transparent;
+  background: transparent;
   text-align: left;
   font-size: 13px;
 }
 
 .settings-menu button:hover {
-  bacround: #F2EADB;
+  background: #F2EADB;
 }
 
 .settings-menu button + button {
@@ -120,7 +120,7 @@ main {
 }
 
 .panel {
-  bacround: #FFFCF5;
+  background: #FFFCF5;
   border: 1px solid #E6DAC8;
   border-radius: 12px;
   padding: 20px;
@@ -148,7 +148,7 @@ main {
 
 .month-title button {
   border: none;
-  bacround: transparent;
+  background: transparent;
   font-size: 25px;
 }
 
@@ -168,26 +168,26 @@ main {
 .day {
   min-height: 76px;
   border: 1px solid #EEE5D8;
-  bacround: #FFFDF9;
+  background: #FFFDF9;
   border-radius: 7px;
   padding: 7px 2px;
   text-align: center;
   cursor: pointer;
 }
 
-.day:hover { bacround: #F2EADB; }
+.day:hover { background: #F2EADB; }
 
 .day.today {
   border: 1.5px solid #A78A68;
 }
 
 .day.selected {
-  bacround: #EDE1D0;
+  background: #EDE1D0;
   border: 1.5px solid #A78A68;
 }
 
 .day.empty {
-  bacround: transparent;
+  background: transparent;
   border: none;
   cursor: default;
 }
@@ -207,7 +207,7 @@ main {
 .paper {
   position: relative;
   perspective: 1200px;
-  bacround: #FFFCF4;
+  background: #FFFCF4;
   border: 1px solid #E1D4C0;
   border-radius: 5px 15px 15px 5px;
   padding: 28px 22px;
@@ -237,7 +237,7 @@ main {
 
 .weight-area input {
   width: 110px;
-  bacround: transparent;
+  background: transparent;
   border: none;
   border-bottom: 1px solid #B9A58B;
   padding: 8px;
@@ -290,7 +290,7 @@ main {
   min-height: 27px;
   border: none;
   border-bottom: 1px solid #E8DDCC;
-  bacround: transparent;
+  background: transparent;
   outline: none;
   padding: 4px 2px;
   font-size: 15px;
@@ -313,7 +313,7 @@ main {
 .move button { padding: 10px 15px; }
 
 #saveDay {
-  background-color: #92775D !important;
+  background: #92775D;
   color: white;
   border-color: #92775D;
   font-weight: bold;
@@ -322,7 +322,7 @@ main {
 /* 팁 화면 */
 
 .tips-panel {
-  bacround: #FFFCF5;
+  background: #FFFCF5;
   border: 1px solid #E6DAC8;
   border-radius: 12px;
   padding: 18px;
@@ -345,7 +345,7 @@ main {
 
 .new-tip-btn {
   border: 1px solid #DCCDB8;
-  bacround: #F7F1E7;
+  background: #F7F1E7;
   color: #806B53;
   border-radius: 20px;
   padding: 8px 15px;
@@ -365,11 +365,11 @@ main {
   text-align: left;
   border: 1px solid #EEE5D8;
   border-radius: 8px;
-  bacround: #FFFDF9;
+  background: #FFFDF9;
 }
 
 .tip-item.selected {
-  bacround: #EDE1D0;
+  background: #EDE1D0;
   border-color: #B9A58B;
 }
 
@@ -418,7 +418,7 @@ main {
   min-width: 0;
   border: none;
   border-bottom: 1px solid #DCCDB8;
-  bacround: transparent;
+  background: transparent;
   padding: 10px 3px;
   font-size: 17px;
   font-weight: bold;
@@ -434,7 +434,7 @@ main {
   flex-shrink: 0;
   border: none;
   border-radius: 20px;
-  bacround: #92775D;
+  background: #92775D;
   color: white;
   padding: 9px 17px;
   font-size: 13px;
@@ -447,7 +447,7 @@ main {
   resize: vertical;
   border: none;
   outline: none;
-  bacround: transparent;
+  background: transparent;
   padding: 10px 3px;
   font-size: 15px;
   line-height: 1.8;
@@ -482,7 +482,7 @@ main {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  bacround: linear-gradient(
+  background: linear-gradient(
     to left,
     #D9CBB5 0%,
     #FFFCF4 12%,
@@ -593,7 +593,7 @@ main {
       <div>
         <input id="weightInput" type="number"
           step="0.1" min="0" placeholder="0.0">
-        <span></span>
+        <span>kg</span>
       </div>
     </div>
 
@@ -830,7 +830,7 @@ function renderCalendar() {
     if(record.weight) {
       const weight = document.createElement("span");
       weight.className = "weight";
-      weight.textContent = record.weight;
+      weight.textContent = record.weight + "kg";
       cell.appendChild(weight);
     }
 
