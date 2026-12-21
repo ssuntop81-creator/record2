@@ -811,7 +811,8 @@ function renderCalendar() {
     if(record.weight) {
       const weight = document.createElement("span");
       weight.className = "weight";
-      weight.textContent = record.weight + "kg";
+     
+      weight.textContent = record.weight;
       cell.appendChild(weight);
     }
 
