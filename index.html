@@ -32,7 +32,7 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 12px 15px;
+  padding: 51px 15px 12px;
   position: relative;
 }
 
@@ -167,7 +167,7 @@ main {
 }
 
 .day {
-  min-height: 76px;
+  min-height: 96px;
   border: 1px solid #EEE5D8;
   background: #FFFDF9;
   border-radius: 7px;
@@ -529,7 +529,7 @@ main {
 }
 
 @media(max-width:480px) {
-  .topbar { padding: 10px 55px 10px 10px; }
+  .topbar { padding: 46px 55px 10px 10px; }
   nav { gap: 6px; }
   nav button { padding: 9px 15px; font-size: 13px; }
   .settings-wrap { right: 12px; }
@@ -827,12 +827,6 @@ function renderCalendar() {
     grid.appendChild(cell);
   }
 
-  // 달력 아래쪽에 빈 한 줄을 추가해 전체 높이를 한 줄만큼 늘림
-  for(let i=0;i<7;i++) {
-    const empty = document.createElement("div");
-    empty.className = "day empty";
-    grid.appendChild(empty);
-  }
 }
 
 /* 글씨 색상 복원 */
