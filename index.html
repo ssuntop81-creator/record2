@@ -826,6 +826,13 @@ function renderCalendar() {
 
     grid.appendChild(cell);
   }
+
+  // 달력 아래쪽에 빈 한 줄을 추가해 전체 높이를 한 줄만큼 늘림
+  for(let i=0;i<7;i++) {
+    const empty = document.createElement("div");
+    empty.className = "day empty";
+    grid.appendChild(empty);
+  }
 }
 
 /* 글씨 색상 복원 */
@@ -923,7 +930,7 @@ function renderNotebook() {
   const lines = document.getElementById("memoLines");
   lines.innerHTML = "";
 
-  for(let i=0;i<12;i++) {
+  for(let i=0;i<15;i++) {
 
     const area = document.createElement("div");
 
