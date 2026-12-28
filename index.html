@@ -402,9 +402,56 @@ main {
   border-radius: 8px;
 }
 
+.tip-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #3D332B66;
+  padding: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+.tip-modal.show {
+  display: flex;
+}
+
+.tip-dialog {
+  width: 100%;
+  max-width: 600px;
+  max-height: min(85vh, 760px);
+  overflow-y: auto;
+  background: #FFFCF5;
+  border: 1px solid #E6DAC8;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 12px 35px #33271940;
+}
+
+.tip-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.tip-modal-heading strong {
+  font-size: 17px;
+}
+
+.tip-close-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #DCCDB8;
+  border-radius: 50%;
+  background: #F7F1E7;
+  font-size: 20px;
+  line-height: 1;
+}
+
 .tip-editor {
-  border-top: 1px solid #E6DAC8;
-  padding-top: 17px;
+  padding-top: 5px;
 }
 
 .tip-title-row {
@@ -635,16 +682,28 @@ main {
 
     <div class="tip-list" id="tipList"></div>
 
-    <div class="tip-editor">
-      <div class="tip-title-row">
-        <input class="tip-title-input" id="tipTitle"
-          type="text" placeholder="제목을 입력하세요">
+    <div class="tip-modal" id="tipModal">
+      <div class="tip-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="tipModalTitle">
+        <div class="tip-modal-heading">
+          <strong id="tipModalTitle">새 팁 작성</strong>
+          <button class="tip-close-btn" id="closeTipBtn"
+            aria-label="닫기">×</button>
+        </div>
 
-        <button class="tip-save-btn" id="saveTipBtn">저장</button>
+        <div class="tip-editor">
+          <div class="tip-title-row">
+            <input class="tip-title-input" id="tipTitle"
+              type="text" placeholder="제목을 입력하세요">
+
+            <button class="tip-save-btn" id="saveTipBtn">저장</button>
+          </div>
+
+          <textarea class="tip-body" id="tipBody"
+            placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></textarea>
+          <div class="tip-editor-hint" id="tipHint"></div>
+        </div>
       </div>
-
-      <textarea class="tip-body" id="tipBody"
-        placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></textarea>
     </div>
 
   </div>
@@ -1250,6 +1309,21 @@ function renderTipList() {
 
 /* 팁 열기 */
 
+function showTipModal(isNew) {
+  const modal = document.getElementById("tipModal");
+  document.getElementById("tipModalTitle").textContent =
+    isNew ? "새 팁 작성" : "팁 수정";
+  modal.classList.add("show");
+  document.getElementById("tipTitle").focus();
+}
+
+function closeTipModal() {
+  document.getElementById("tipModal").classList.remove("show");
+  renderTipList();
+}
+
+/* 팁 열기 */
+
 function openTip(id) {
   const tip = tips.find(item => item.id === id);
 
@@ -1267,6 +1341,7 @@ function openTip(id) {
     "저장된 팁";
 
   renderTipList();
+  showTipModal(false);
 }
 
 /* 새 팁 */
@@ -1282,9 +1357,20 @@ document.getElementById("newTipBtn")
     document.getElementById("tipHint").textContent =
       "새로운 팁 작성 중";
 
-    renderTipList();
+    showTipModal(true);
+  });
 
-    document.getElementById("tipTitle").focus();
+document.getElementById("closeTipBtn")
+  .addEventListener("click",closeTipModal);
+
+document.getElementById("tipModal")
+  .addEventListener("keydown",e => {
+    if(e.key === "Escape") closeTipModal();
+  });
+
+document.getElementById("tipModal")
+  .addEventListener("click",e => {
+    if(e.target.id === "tipModal") closeTipModal();
   });
 
 /* 팁 저장 */
@@ -1328,12 +1414,7 @@ document.getElementById("saveTipBtn")
     }
 
     saveTips();
-    renderTipList();
-
-    document.getElementById("tipHint").textContent =
-      "저장 완료";
-
-    alert("팁을 저장했어요!");
+    closeTipModal();
   });
 
 /* 백업하기 */
