@@ -468,7 +468,7 @@ main {
   align-items: center;
   gap: 9px;
   margin-bottom: 13px;
-  flex-shrink: 0;
+  flex: 0 0 auto;
 }
 
 .tip-title-input {
@@ -535,7 +535,7 @@ main {
   gap: 10px;
   padding: 12px 3px 10px;
   border-top: 1px solid #E8DDCC;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   background: #FFFCF5;
 }
 
@@ -561,8 +561,8 @@ main {
 
 .tip-body {
   width: 100%;
-  flex: 1;
-  min-height: 435px;
+  flex: 1 1 0;
+  min-height: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -574,6 +574,7 @@ main {
   overflow-wrap: anywhere;
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tip-body:empty::before {
@@ -1645,13 +1646,19 @@ document.getElementById("saveTipBtn")
 
     if(selectedTipId) {
 
-      const tip = tips.find(item => item.id === selectedTipId);
+      const tipIndex = tips.findIndex(item => item.id === selectedTipId);
 
-      if(tip) {
-        tip.title = title || "제목 없음";
-        tip.body = body;
-        tip.updatedAt = new Date().toISOString();
+      if(tipIndex === -1) {
+        alert("수정할 팁을 찾을 수 없어요. 목록에서 다시 열어 주세요.");
+        return;
       }
+
+      tips[tipIndex] = {
+        ...tips[tipIndex],
+        title: title || "제목 없음",
+        body: body,
+        updatedAt: new Date().toISOString()
+      };
 
     } else {
 
@@ -1668,7 +1675,21 @@ document.getElementById("saveTipBtn")
       selectedTipId = newTip.id;
     }
 
-    saveTips();
+    try {
+      saveTips();
+
+      const savedTips = JSON.parse(localStorage.getItem(TIPS_KEY) || "[]");
+      const savedTip = savedTips.find(item => item.id === selectedTipId);
+
+      if(!savedTip || savedTip.title !== (title || "제목 없음") || savedTip.body !== body) {
+        throw new Error("팁 저장 내용을 확인하지 못했습니다.");
+      }
+
+      tips = savedTips;
+    } catch(error) {
+      alert("팁 저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.");
+      return;
+    }
 
     document.getElementById("tipTitle").value =
       title || "제목 없음";
