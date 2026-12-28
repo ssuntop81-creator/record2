@@ -499,6 +499,35 @@ main {
   font-weight: bold;
 }
 
+/* 수정 / 저장 버튼 색상 */
+
+.tip-save-btn.edit-mode {
+  background: #C18A58;
+}
+
+.tip-save-btn.save-mode {
+  background: #92775D;
+}
+
+/* 읽기 모드 */
+
+.tip-title-input:read-only {
+  border-bottom-color: transparent;
+  cursor: default;
+}
+
+.tip-body.read-mode {
+  cursor: default;
+}
+
+.tip-body.read-mode:focus {
+  outline: none;
+}
+
+.tip-color-toolbar.read-mode {
+  display: none;
+}
+
 .tip-color-toolbar {
   display: flex;
   align-items: center;
@@ -690,7 +719,6 @@ main {
       <div>
         <input id="weightInput" type="number"
           step="0.1" min="0" placeholder="0.0">
-        
       </div>
     </div>
 
@@ -706,7 +734,6 @@ main {
         data-color="#D9534F"
         style="background:#D9534F"
         aria-label="빨강"></button>
- 
     </div>
 
     <div class="memo-lines" id="memoLines"></div>
@@ -734,6 +761,7 @@ main {
     <div class="tip-modal" id="tipModal">
       <div class="tip-dialog" role="dialog" aria-modal="true"
         aria-labelledby="tipModalTitle">
+
         <div class="tip-modal-heading">
           <strong id="tipModalTitle">새 팁 작성</strong>
           <button class="tip-close-btn" id="closeTipBtn"
@@ -760,9 +788,11 @@ main {
               data-color="#3478C8" style="background:#3478C8"
               aria-label="파랑"></button>
           </div>
+
           <div class="tip-body" id="tipBody" contenteditable="true"
             role="textbox" aria-multiline="true"
             data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
+
           <div class="tip-editor-hint" id="tipHint"></div>
         </div>
       </div>
@@ -934,7 +964,6 @@ function renderCalendar() {
     if(record.weight) {
       const weight = document.createElement("span");
       weight.className = "weight";
-     
       weight.textContent = record.weight;
       cell.appendChild(weight);
     }
@@ -948,7 +977,6 @@ function renderCalendar() {
 
     grid.appendChild(cell);
   }
-
 }
 
 /* 글씨 색상 복원 */
@@ -1348,16 +1376,21 @@ function renderTipBody(value) {
 
   if(typeof value === "string" &&
      value.startsWith(TIP_HTML_PREFIX)) {
+
     const template = document.createElement("template");
     template.innerHTML = value.slice(TIP_HTML_PREFIX.length);
 
     template.content.querySelectorAll("*").forEach(el => {
+
       if(el.tagName !== "SPAN") {
-        el.replaceWith(document.createTextNode(el.textContent || ""));
+        el.replaceWith(
+          document.createTextNode(el.textContent || "")
+        );
         return;
       }
 
       const color = normalizeColor(el.style.color);
+
       if(color) {
         el.setAttribute("style", `color:${color}`);
       } else {
@@ -1365,11 +1398,14 @@ function renderTipBody(value) {
       }
 
       [...el.attributes].forEach(attr => {
-        if(attr.name !== "style") el.removeAttribute(attr.name);
+        if(attr.name !== "style") {
+          el.removeAttribute(attr.name);
+        }
       });
     });
 
     area.appendChild(template.content);
+
   } else {
     area.textContent = value || "";
   }
@@ -1377,18 +1413,22 @@ function renderTipBody(value) {
 
 function getTipBodyText() {
   return document.getElementById("tipBody").innerText
-    .replace(/\\r/g, "");
+    .replace(/\r/g, "");
 }
 
 function getTipBodyValue() {
-  return TIP_HTML_PREFIX + document.getElementById("tipBody").innerHTML;
+  return TIP_HTML_PREFIX +
+    document.getElementById("tipBody").innerHTML;
 }
 
 document.querySelectorAll(".tip-color-btn").forEach(button => {
+
   button.addEventListener("mousedown", e => e.preventDefault());
 
   button.addEventListener("click", () => {
+
     const color = button.dataset.color;
+
     selectedTipColor = color;
     setTipColorButtonState(color);
 
@@ -1403,6 +1443,7 @@ document.querySelectorAll(".tip-color-btn").forEach(button => {
 /* 팁 목록 */
 
 let selectedTipId = null;
+let isTipEditing = false;
 
 function renderTipList() {
   const list = document.getElementById("tipList");
@@ -1417,6 +1458,7 @@ function renderTipList() {
   }
 
   tips.forEach(tip => {
+
     const button = document.createElement("button");
     button.className = "tip-item";
 
@@ -1430,6 +1472,7 @@ function renderTipList() {
 
     const preview = document.createElement("span");
     preview.className = "tip-item-preview";
+
     const previewText = typeof tip.body === "string" &&
       tip.body.startsWith(TIP_HTML_PREFIX)
         ? (() => {
@@ -1438,6 +1481,7 @@ function renderTipList() {
             return temp.textContent || "";
           })()
         : (tip.body || "");
+
     preview.textContent = previewText || "내용 없음";
 
     button.appendChild(title);
@@ -1451,24 +1495,63 @@ function renderTipList() {
   });
 }
 
-/* 팁 열기 */
+/* 팁 모달 */
 
 function showTipModal(isNew) {
   const modal = document.getElementById("tipModal");
+
   document.getElementById("tipModalTitle").textContent =
-    isNew ? "새 팁 작성" : "팁 수정";
+    isNew ? "새 팁 작성" : "팁 보기";
+
   modal.classList.add("show");
-  document.getElementById("tipTitle").focus();
+
+  if(isNew) {
+    document.getElementById("tipTitle").focus();
+  }
 }
 
 function closeTipModal() {
   document.getElementById("tipModal").classList.remove("show");
+  isTipEditing = false;
   renderTipList();
 }
 
-/* 팁 열기 */
+/* 팁 읽기 / 수정 모드 */
+
+function setTipEditMode(editing) {
+
+  isTipEditing = editing;
+
+  const title = document.getElementById("tipTitle");
+  const body = document.getElementById("tipBody");
+  const toolbar = document.getElementById("tipColorToolbar");
+  const button = document.getElementById("saveTipBtn");
+
+  title.readOnly = !editing;
+
+  body.contentEditable = editing ? "true" : "false";
+
+  body.classList.toggle("read-mode", !editing);
+
+  toolbar.classList.toggle("read-mode", !editing);
+
+  button.textContent = editing ? "저장" : "수정";
+
+  button.classList.toggle("edit-mode", !editing);
+  button.classList.toggle("save-mode", editing);
+
+  if(editing) {
+    body.focus();
+  } else {
+    title.blur();
+    body.blur();
+  }
+}
+
+/* 기존 팁 열기 - 처음에는 읽기 모드 */
 
 function openTip(id) {
+
   const tip = tips.find(item => item.id === id);
 
   if(!tip) return;
@@ -1479,11 +1562,14 @@ function openTip(id) {
     tip.title || "";
 
   renderTipBody(tip.body || "");
+
   selectedTipColor = "#665744";
   setTipColorButtonState(selectedTipColor);
 
   document.getElementById("tipHint").textContent =
     "저장된 팁";
+
+  setTipEditMode(false);
 
   renderTipList();
   showTipModal(false);
@@ -1497,12 +1583,16 @@ document.getElementById("newTipBtn")
     selectedTipId = null;
 
     document.getElementById("tipTitle").value = "";
+
     renderTipBody("");
+
     selectedTipColor = "#665744";
     setTipColorButtonState(selectedTipColor);
 
     document.getElementById("tipHint").textContent =
       "새로운 팁 작성 중";
+
+    setTipEditMode(true);
 
     showTipModal(true);
   });
@@ -1520,10 +1610,27 @@ document.getElementById("tipModal")
     if(e.target.id === "tipModal") closeTipModal();
   });
 
-/* 팁 저장 */
+/* 팁 수정 및 저장 */
 
 document.getElementById("saveTipBtn")
   .addEventListener("click",() => {
+
+    // 읽기 모드라면 수정 모드로 전환
+
+    if(!isTipEditing) {
+
+      setTipEditMode(true);
+
+      document.getElementById("tipHint").textContent =
+        "수정 중";
+
+      document.getElementById("tipModalTitle").textContent =
+        "팁 수정";
+
+      return;
+    }
+
+    // 수정 모드라면 저장
 
     const title =
       document.getElementById("tipTitle").value.trim();
@@ -1549,7 +1656,8 @@ document.getElementById("saveTipBtn")
     } else {
 
       const newTip = {
-        id: Date.now().toString() + Math.random().toString(36).slice(2),
+        id: Date.now().toString() +
+          Math.random().toString(36).slice(2),
         title: title || "제목 없음",
         body: body,
         createdAt: new Date().toISOString(),
@@ -1561,7 +1669,19 @@ document.getElementById("saveTipBtn")
     }
 
     saveTips();
-    closeTipModal();
+
+    document.getElementById("tipTitle").value =
+      title || "제목 없음";
+
+    document.getElementById("tipHint").textContent =
+      "저장된 팁";
+
+    document.getElementById("tipModalTitle").textContent =
+      "팁 보기";
+
+    setTipEditMode(false);
+
+    renderTipList();
   });
 
 /* 백업하기 */
@@ -1588,6 +1708,7 @@ function downloadBackup(data,suffix) {
   const link = document.createElement("a");
 
   const date = new Date();
+
   const dateText =
     date.getFullYear() +
     String(date.getMonth()+1).padStart(2,"0") +
@@ -1659,6 +1780,7 @@ function isValidBackup(data) {
   }
 
   if(data.tips !== undefined) {
+
     if(!Array.isArray(data.tips)) return false;
 
     if(!data.tips.every(tip =>
@@ -1697,6 +1819,7 @@ restoreFile.addEventListener("change",async e => {
     );
 
     if(!merge) {
+
       const replaceConfirmed = confirm(
         "정말 전체 교체할까요?\n\n" +
         "현재 다이어리와 팁 기록이 백업 파일의 기록으로 바뀝니다.\n" +
@@ -1923,6 +2046,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-  
+
 </body>
 </html>
