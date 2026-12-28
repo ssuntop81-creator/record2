@@ -489,10 +489,38 @@ main {
   font-weight: bold;
 }
 
+.tip-color-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 3px 10px;
+  border-top: 1px solid #E8DDCC;
+}
+
+.tip-color-toolbar span {
+  font-size: 12px;
+  color: #A18D75;
+  margin-right: 3px;
+}
+
+.tip-color-btn {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  border: 2px solid #E4D8C8;
+  cursor: pointer;
+  padding: 0;
+}
+
+.tip-color-btn.selected-color {
+  outline: 2px solid #92775D;
+  outline-offset: 3px;
+}
+
 .tip-body {
   width: 100%;
   min-height: 300px;
-  resize: vertical;
   border: none;
   outline: none;
   background: transparent;
@@ -500,9 +528,15 @@ main {
   font-size: 15px;
   line-height: 1.8;
   color: #665744;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.tip-body::placeholder { color: #B7A58E; }
+.tip-body:empty::before {
+  content: attr(data-placeholder);
+  color: #B7A58E;
+  pointer-events: none;
+}
 
 .tip-editor-hint {
   font-size: 11px;
@@ -699,8 +733,21 @@ main {
             <button class="tip-save-btn" id="saveTipBtn">저장</button>
           </div>
 
-          <textarea class="tip-body" id="tipBody"
-            placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></textarea>
+          <div class="tip-color-toolbar" id="tipColorToolbar">
+            <span>글씨 색상</span>
+            <button type="button" class="tip-color-btn selected-color"
+              data-color="#665744" style="background:#665744"
+              aria-label="기본 색상"></button>
+            <button type="button" class="tip-color-btn"
+              data-color="#D9534F" style="background:#D9534F"
+              aria-label="빨강"></button>
+            <button type="button" class="tip-color-btn"
+              data-color="#3478C8" style="background:#3478C8"
+              aria-label="파랑"></button>
+          </div>
+          <div class="tip-body" id="tipBody" contenteditable="true"
+            role="textbox" aria-multiline="true"
+            data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
           <div class="tip-editor-hint" id="tipHint"></div>
         </div>
       </div>
@@ -729,6 +776,7 @@ let currentMonth = new Date(
 const STORAGE_KEY = "myDiaryRecords";
 const TIPS_KEY = "myDiaryTips";
 const HTML_PREFIX = "__DIARY_HTML__";
+const TIP_HTML_PREFIX = "__DIARY_TIP_HTML__";
 
 function readStorage(keyName, fallback) {
   try {
@@ -892,12 +940,14 @@ function renderCalendar() {
 
 const allowedColors = [
   "#665744",
-  "#D9534F"
+  "#D9534F",
+  "#3478C8"
 ];
 
 const colorMap = {
   "#665744": "rgb(102, 87, 68)",
-  "#D9534F": "rgb(217, 83, 79)"
+  "#D9534F": "rgb(217, 83, 79)",
+  "#3478C8": "rgb(52, 120, 200)"
 };
 
 function normalizeColor(color) {
@@ -1264,6 +1314,77 @@ document.getElementById("nextDay")
     renderCalendar();
   });
 
+/* 팁 글씨 색상 및 내용 처리 */
+
+let selectedTipColor = "#665744";
+
+function setTipColorButtonState(color) {
+  document.querySelectorAll(".tip-color-btn").forEach(button => {
+    button.classList.toggle(
+      "selected-color",
+      button.dataset.color === color
+    );
+  });
+}
+
+function renderTipBody(value) {
+  const area = document.getElementById("tipBody");
+  area.innerHTML = "";
+
+  if(typeof value === "string" &&
+     value.startsWith(TIP_HTML_PREFIX)) {
+    const template = document.createElement("template");
+    template.innerHTML = value.slice(TIP_HTML_PREFIX.length);
+
+    template.content.querySelectorAll("*").forEach(el => {
+      if(el.tagName !== "SPAN") {
+        el.replaceWith(document.createTextNode(el.textContent || ""));
+        return;
+      }
+
+      const color = normalizeColor(el.style.color);
+      if(color) {
+        el.setAttribute("style", `color:${color}`);
+      } else {
+        el.removeAttribute("style");
+      }
+
+      [...el.attributes].forEach(attr => {
+        if(attr.name !== "style") el.removeAttribute(attr.name);
+      });
+    });
+
+    area.appendChild(template.content);
+  } else {
+    area.textContent = value || "";
+  }
+}
+
+function getTipBodyText() {
+  return document.getElementById("tipBody").innerText
+    .replace(/\\r/g, "");
+}
+
+function getTipBodyValue() {
+  return TIP_HTML_PREFIX + document.getElementById("tipBody").innerHTML;
+}
+
+document.querySelectorAll(".tip-color-btn").forEach(button => {
+  button.addEventListener("mousedown", e => e.preventDefault());
+
+  button.addEventListener("click", () => {
+    const color = button.dataset.color;
+    selectedTipColor = color;
+    setTipColorButtonState(color);
+
+    const area = document.getElementById("tipBody");
+    area.focus();
+
+    document.execCommand("styleWithCSS", false, true);
+    document.execCommand("foreColor", false, color);
+  });
+});
+
 /* 팁 목록 */
 
 let selectedTipId = null;
@@ -1294,7 +1415,15 @@ function renderTipList() {
 
     const preview = document.createElement("span");
     preview.className = "tip-item-preview";
-    preview.textContent = tip.body || "내용 없음";
+    const previewText = typeof tip.body === "string" &&
+      tip.body.startsWith(TIP_HTML_PREFIX)
+        ? (() => {
+            const temp = document.createElement("div");
+            temp.innerHTML = tip.body.slice(TIP_HTML_PREFIX.length);
+            return temp.textContent || "";
+          })()
+        : (tip.body || "");
+    preview.textContent = previewText || "내용 없음";
 
     button.appendChild(title);
     button.appendChild(preview);
@@ -1334,8 +1463,9 @@ function openTip(id) {
   document.getElementById("tipTitle").value =
     tip.title || "";
 
-  document.getElementById("tipBody").value =
-    tip.body || "";
+  renderTipBody(tip.body || "");
+  selectedTipColor = "#665744";
+  setTipColorButtonState(selectedTipColor);
 
   document.getElementById("tipHint").textContent =
     "저장된 팁";
@@ -1352,7 +1482,9 @@ document.getElementById("newTipBtn")
     selectedTipId = null;
 
     document.getElementById("tipTitle").value = "";
-    document.getElementById("tipBody").value = "";
+    renderTipBody("");
+    selectedTipColor = "#665744";
+    setTipColorButtonState(selectedTipColor);
 
     document.getElementById("tipHint").textContent =
       "새로운 팁 작성 중";
@@ -1381,10 +1513,10 @@ document.getElementById("saveTipBtn")
     const title =
       document.getElementById("tipTitle").value.trim();
 
-    const body =
-      document.getElementById("tipBody").value;
+    const bodyText = getTipBodyText();
+    const body = getTipBodyValue();
 
-    if(!title && !body.trim()) {
+    if(!title && !bodyText.trim()) {
       alert("제목이나 내용을 입력해 주세요.");
       return;
     }
