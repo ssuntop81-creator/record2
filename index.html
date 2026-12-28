@@ -666,6 +666,30 @@ main {
   .weight { font-size: 10px; }
   .move button { padding: 9px 10px; font-size: 12px; }
 }
+
+
+/* 휴대폰 자판기가 올라왔을 때 팁 창을 보이는 화면 높이에 맞춥니다. */
+.tip-modal.keyboard-open {
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8px 12px;
+}
+
+.tip-modal.keyboard-open .tip-dialog {
+  height: calc(var(--tip-visible-height, 100dvh) - 16px);
+  max-height: calc(var(--tip-visible-height, 100dvh) - 16px);
+  min-height: 0;
+}
+
+.tip-body {
+  min-height: 0;
+  flex: 1 1 0%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
 </style>
 </head>
 
@@ -2084,6 +2108,75 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./service-worker.js');
   });
 }
+</script>
+
+
+
+<script>
+/* 모바일 가상 키보드 대응: 보이는 화면 높이에 맞춰 팁 창과 본문 스크롤 영역을 조절합니다. */
+(function setupTipKeyboardScroll() {
+  const modal = document.getElementById("tipModal");
+  const dialog = modal?.querySelector(".tip-dialog");
+  const body = document.getElementById("tipBody");
+  const title = document.getElementById("tipTitle");
+  if(!modal || !dialog || !body || !title) return;
+
+  const viewport = window.visualViewport;
+
+  function updateVisibleArea() {
+    if(!modal.classList.contains("show")) return;
+
+    const visibleHeight = viewport ? viewport.height : window.innerHeight;
+    const visibleTop = viewport ? viewport.offsetTop : 0;
+    modal.style.top = visibleTop + "px";
+    modal.style.left = "0";
+    modal.style.right = "0";
+    modal.style.bottom = "auto";
+    modal.style.height = visibleHeight + "px";
+    modal.style.setProperty("--tip-visible-height", visibleHeight + "px");
+
+    const keyboardLikelyOpen = visibleHeight < window.innerHeight - 120;
+    modal.classList.toggle("keyboard-open", keyboardLikelyOpen);
+  }
+
+  function focusBodyAndKeepCaretVisible() {
+    updateVisibleArea();
+    requestAnimationFrame(() => {
+      updateVisibleArea();
+      const selection = window.getSelection();
+      if(selection && selection.rangeCount) {
+        const range = selection.getRangeAt(0);
+        const caret = range.getBoundingClientRect();
+        const area = body.getBoundingClientRect();
+        if(caret.bottom > area.bottom) body.scrollTop += caret.bottom - area.bottom + 24;
+        if(caret.top < area.top) body.scrollTop -= area.top - caret.top + 24;
+      }
+    });
+  }
+
+  body.addEventListener("focus", focusBodyAndKeepCaretVisible);
+  title.addEventListener("focus", updateVisibleArea);
+  if(viewport) {
+    viewport.addEventListener("resize", updateVisibleArea);
+    viewport.addEventListener("scroll", updateVisibleArea);
+  }
+  window.addEventListener("resize", updateVisibleArea);
+
+  // 본문에 입력할 때 커서가 자판기 아래로 가려지지 않도록 본문 영역을 조정합니다.
+  body.addEventListener("input", () => {
+    requestAnimationFrame(() => {
+      const selection = window.getSelection();
+      if(!selection || !selection.rangeCount) return;
+      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      const area = body.getBoundingClientRect();
+      if(caret.bottom > area.bottom) body.scrollTop += caret.bottom - area.bottom + 18;
+    });
+  });
+
+  // 모달이 열릴 때마다 현재 화면 높이를 반영합니다.
+  const observer = new MutationObserver(updateVisibleArea);
+  observer.observe(modal, {attributes:true, attributeFilter:["class"]});
+})();
 </script>
 
 </body>
