@@ -1386,41 +1386,55 @@ function renderTipBody(value) {
   const area = document.getElementById("tipBody");
   area.innerHTML = "";
 
-  if(typeof value === "string" &&
-     value.startsWith(TIP_HTML_PREFIX)) {
+  if(typeof value !== "string" || !value) return;
 
+  // 새 형식으로 저장된 내용은 줄바꿈과 글씨 색상을 유지하며 안전하게 복원합니다.
+  if(value.startsWith(TIP_HTML_PREFIX)) {
     const template = document.createElement("template");
     template.innerHTML = value.slice(TIP_HTML_PREFIX.length);
 
-    template.content.querySelectorAll("*").forEach(el => {
-
-      if(el.tagName !== "SPAN") {
-        el.replaceWith(
-          document.createTextNode(el.textContent || "")
-        );
-        return;
-      }
-
-      const color = normalizeColor(el.style.color);
-
-      if(color) {
-        el.setAttribute("style", `color:${color}`);
-      } else {
-        el.removeAttribute("style");
-      }
-
-      [...el.attributes].forEach(attr => {
-        if(attr.name !== "style") {
-          el.removeAttribute(attr.name);
+    function cleanTipNodes(parent) {
+      [...parent.childNodes].forEach(node => {
+        if(node.nodeType === Node.TEXT_NODE) return;
+        if(node.nodeType !== Node.ELEMENT_NODE) {
+          node.remove();
+          return;
         }
+
+        const tag = node.tagName;
+
+        // 편집기에서 사용하는 줄바꿈/문단 태그와 색상 span만 유지합니다.
+        if(!["SPAN", "BR", "DIV", "P"].includes(tag)) {
+          if(["SCRIPT", "STYLE", "IFRAME", "OBJECT"].includes(tag)) {
+            node.remove();
+            return;
+          }
+          const fragment = document.createDocumentFragment();
+          while(node.firstChild) fragment.appendChild(node.firstChild);
+          cleanTipNodes(fragment);
+          node.replaceWith(fragment);
+          return;
+        }
+
+        if(tag === "SPAN") {
+          const color = normalizeColor(node.style.color);
+          [...node.attributes].forEach(attr => node.removeAttribute(attr.name));
+          if(color) node.style.color = color;
+        } else {
+          [...node.attributes].forEach(attr => node.removeAttribute(attr.name));
+        }
+
+        if(tag !== "BR") cleanTipNodes(node);
       });
-    });
+    }
 
+    cleanTipNodes(template.content);
     area.appendChild(template.content);
-
-  } else {
-    area.textContent = value || "";
+    return;
   }
+
+  // 이전 버전의 일반 텍스트 팁도 그대로 표시합니다.
+  area.textContent = value;
 }
 
 function getTipBodyText() {
