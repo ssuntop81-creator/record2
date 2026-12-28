@@ -845,11 +845,22 @@ const save = () => {
   );
 };
 
-function saveTips() {
-  localStorage.setItem(
-    TIPS_KEY,
-    JSON.stringify(tips)
-  );
+function saveTips(nextTips = tips) {
+  if(!Array.isArray(nextTips)) {
+    throw new Error("팁 데이터 형식이 올바르지 않습니다.");
+  }
+
+  const json = JSON.stringify(nextTips);
+  localStorage.setItem(TIPS_KEY, json);
+
+  // 실제 저장소에 기록된 값까지 확인한 뒤 화면 데이터에 반영
+  const check = localStorage.getItem(TIPS_KEY);
+  if(check !== json) {
+    throw new Error("팁 저장 내용을 확인할 수 없습니다.");
+  }
+
+  tips = JSON.parse(check);
+  return tips;
 }
 
 const key = date => {
@@ -1553,9 +1564,17 @@ function setTipEditMode(editing) {
 
 function openTip(id) {
 
-  const tip = tips.find(item => item.id === id);
+  // 목록을 열 때마다 저장소의 최신 데이터를 다시 읽어옵니다.
+  const latestTips = readStorage(TIPS_KEY, []);
+  if(Array.isArray(latestTips)) tips = latestTips;
 
-  if(!tip) return;
+  const tip = tips.find(item => String(item.id) === String(id));
+
+  if(!tip) {
+    renderTipList();
+    alert("팁을 불러오지 못했어요. 목록을 새로 확인해 주세요.");
+    return;
+  }
 
   selectedTipId = id;
 
@@ -1616,26 +1635,15 @@ document.getElementById("tipModal")
 document.getElementById("saveTipBtn")
   .addEventListener("click",() => {
 
-    // 읽기 모드라면 수정 모드로 전환
-
+    // 읽기 모드에서는 편집 모드로 전환합니다.
     if(!isTipEditing) {
-
       setTipEditMode(true);
-
-      document.getElementById("tipHint").textContent =
-        "수정 중";
-
-      document.getElementById("tipModalTitle").textContent =
-        "팁 수정";
-
+      document.getElementById("tipHint").textContent = "수정 중";
+      document.getElementById("tipModalTitle").textContent = "팁 수정";
       return;
     }
 
-    // 수정 모드라면 저장
-
-    const title =
-      document.getElementById("tipTitle").value.trim();
-
+    const title = document.getElementById("tipTitle").value.trim();
     const bodyText = getTipBodyText();
     const body = getTipBodyValue();
 
@@ -1644,65 +1652,61 @@ document.getElementById("saveTipBtn")
       return;
     }
 
-    if(selectedTipId) {
-
-      const tipIndex = tips.findIndex(item => item.id === selectedTipId);
-
-      if(tipIndex === -1) {
-        alert("수정할 팁을 찾을 수 없어요. 목록에서 다시 열어 주세요.");
-        return;
-      }
-
-      tips[tipIndex] = {
-        ...tips[tipIndex],
-        title: title || "제목 없음",
-        body: body,
-        updatedAt: new Date().toISOString()
-      };
-
-    } else {
-
-      const newTip = {
-        id: Date.now().toString() +
-          Math.random().toString(36).slice(2),
-        title: title || "제목 없음",
-        body: body,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-
-      tips.unshift(newTip);
-      selectedTipId = newTip.id;
-    }
-
     try {
-      saveTips();
+      // 화면에 남아 있는 오래된 배열이 아니라 저장소의 최신 목록을 기준으로 수정합니다.
+      const latestTips = readStorage(TIPS_KEY, []);
+      const workingTips = Array.isArray(latestTips) ? latestTips : [];
+      const now = new Date().toISOString();
+      const finalTitle = title || "제목 없음";
 
-      const savedTips = JSON.parse(localStorage.getItem(TIPS_KEY) || "[]");
-      const savedTip = savedTips.find(item => item.id === selectedTipId);
+      if(selectedTipId !== null && selectedTipId !== undefined) {
+        const tipIndex = workingTips.findIndex(
+          item => String(item.id) === String(selectedTipId)
+        );
 
-      if(!savedTip || savedTip.title !== (title || "제목 없음") || savedTip.body !== body) {
-        throw new Error("팁 저장 내용을 확인하지 못했습니다.");
+        if(tipIndex === -1) {
+          throw new Error("수정할 팁을 저장 목록에서 찾을 수 없습니다.");
+        }
+
+        workingTips[tipIndex] = {
+          ...workingTips[tipIndex],
+          title: finalTitle,
+          body: body,
+          updatedAt: now
+        };
+      } else {
+        const newTip = {
+          id: (Date.now().toString() + Math.random().toString(36).slice(2)),
+          title: finalTitle,
+          body: body,
+          createdAt: now,
+          updatedAt: now
+        };
+        workingTips.unshift(newTip);
+        selectedTipId = newTip.id;
       }
 
-      tips = savedTips;
+      // 저장하고 다시 읽어 동일한 항목의 제목/내용이 맞는지 검증합니다.
+      saveTips(workingTips);
+      const verifiedTips = readStorage(TIPS_KEY, []);
+      const verifiedTip = Array.isArray(verifiedTips)
+        ? verifiedTips.find(item => String(item.id) === String(selectedTipId))
+        : null;
+
+      if(!verifiedTip || verifiedTip.title !== finalTitle || verifiedTip.body !== body) {
+        throw new Error("저장 후 데이터 검증에 실패했습니다.");
+      }
+
+      tips = verifiedTips;
+      renderTipList();
+
+      // 저장 성공 후 팁 메모장을 자동으로 닫습니다.
+      closeTipModal();
+
     } catch(error) {
-      alert("팁 저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.");
-      return;
+      console.error("팁 저장 오류:", error);
+      alert("팁 저장에 실패했어요. 수정 내용은 아직 닫지 않았으니 다시 시도해 주세요.\n브라우저 저장 공간이나 사이트 데이터 설정을 확인해 주세요.");
     }
-
-    document.getElementById("tipTitle").value =
-      title || "제목 없음";
-
-    document.getElementById("tipHint").textContent =
-      "저장된 팁";
-
-    document.getElementById("tipModalTitle").textContent =
-      "팁 보기";
-
-    setTipEditMode(false);
-
-    renderTipList();
   });
 
 /* 백업하기 */
