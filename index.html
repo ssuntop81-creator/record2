@@ -294,13 +294,13 @@ main {
 }
 
 .note-close-btn {
-  width: 34px;
-  height: 34px;
   border: 1px solid #DCCDB8;
-  border-radius: 50%;
+  border-radius: 20px;
   background: #F7F1E7;
-  font-size: 20px;
-  line-height: 1;
+  color: #806B53;
+  padding: 7px 14px;
+  font-size: 13px;
+  line-height: 1.2;
 }
 
 .note-editor {
@@ -485,7 +485,7 @@ main {
 <div class="note-modal" id="noteModal">
   <div class="note-dialog" role="dialog" aria-modal="true" aria-label="메모 에디터">
     <div class="note-modal-heading">
-      <button class="note-close-btn" id="closeNoteBtn" aria-label="닫기">×</button>
+      <button type="button" class="note-close-btn" id="closeNoteBtn" aria-label="목록으로 돌아가기">목록</button>
     </div>
 
     <div class="note-editor" id="noteEditor">
@@ -762,13 +762,11 @@ function applyColorToSelectionOrCaret(color) {
 
   const range = sel.getRangeAt(0);
   if (range.collapsed) {
-    // 글씨를 쓰기 전 상태: 다음 입력부터 해당 색상으로 쓰기
     pendingTypingColor = color;
     applyTypingColorCommand(color);
     return;
   }
 
-  // 선택한 글자만 색 변경
   pendingTypingColor = null;
   const extracted = range.extractContents();
   const wrapper = document.createElement("span");
@@ -801,7 +799,6 @@ function wrapInsertedTextWithPendingColor(e) {
   const node = range.startContainer;
   if (!noteBodyEl.contains(node)) return;
 
-  // 이미 허용 색상의 span 안에 있으면 중복 감싸기 생략
   let cur = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
   while (cur && cur !== noteBodyEl) {
     if (cur.tagName === "SPAN" && normalizeColor(cur.style.color)) {
