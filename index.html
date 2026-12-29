@@ -388,6 +388,7 @@ main {
   width: 100%;
   flex: 1;
   min-height: 200px;
+  resize: none;
   border: none;
   outline: none;
   background: transparent;
@@ -401,15 +402,8 @@ main {
   overscroll-behavior: contain;
 }
 
-.note-body:empty::before {
-  content: attr(data-placeholder);
+.note-body::placeholder {
   color: #B7A58E;
-  pointer-events: none;
-}
-
-.note-editor:not(.editing) .note-title-input,
-.note-editor:not(.editing) .note-body {
-  cursor: text;
 }
 
 .note-footer-row {
@@ -498,7 +492,7 @@ main {
         <button type="button" class="note-color-btn" data-color="#3478C8" style="background:#3478C8" aria-label="파랑"></button>
       </div>
 
-      <div class="note-body" id="noteBody" contenteditable="false" role="textbox" aria-multiline="true" data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
+      <textarea class="note-body" id="noteBody" readonly placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></textarea>
 
       <div class="note-footer-row">
         <div class="note-editor-hint" id="noteHint">제목이나 본문을 누르면 수정 모드로 전환돼요.</div>
@@ -518,8 +512,6 @@ const colorMap = {
   "#3478C8": "rgb(52, 120, 200)"
 };
 
-const BLOCK_TAGS = new Set(["DIV", "P", "LI", "SECTION", "ARTICLE", "HEADER", "FOOTER", "BLOCKQUOTE", "PRE", "H1", "H2", "H3", "H4", "H5", "H6"]);
-
 function normalizeColor(color) {
   if (!color) return null;
   const value = String(color).replace(/\s/g, "").toLowerCase();
@@ -530,76 +522,22 @@ function normalizeColor(color) {
   return null;
 }
 
-function sanitizeNodeForFragment(node, doc) {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return [doc.createTextNode(node.nodeValue || "")];
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return [];
-
-  const tag = node.tagName;
-  if (tag === "BR") {
-    return [doc.createElement("br")];
-  }
-
-  let color = null;
-  if (tag === "FONT") {
-    color = normalizeColor(node.getAttribute("color"));
-  } else {
-    color = normalizeColor(node.style?.color);
-  }
-
-  const childrenOut = [];
-  node.childNodes.forEach(child => {
-    childrenOut.push(...sanitizeNodeForFragment(child, doc));
+function legacyHtmlToText(html) {
+  const temp = document.createElement("div");
+  temp.innerHTML = String(html || "");
+  temp.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
+  temp.querySelectorAll("div, p, li").forEach(el => {
+    el.before(document.createTextNode("\n"));
   });
-
-  if (BLOCK_TAGS.has(tag)) {
-    const out = [...childrenOut];
-    if (out.length === 0 || out[out.length - 1].tagName !== "BR") {
-      out.push(doc.createElement("br"));
-    }
-    return out;
-  }
-
-  if (tag === "SPAN" || tag === "FONT") {
-    if (color) {
-      const span = doc.createElement("span");
-      span.setAttribute("style", `color:${color}`);
-      childrenOut.forEach(c => span.appendChild(c));
-      return [span];
-    }
-    return childrenOut;
-  }
-
-  return childrenOut;
+  return (temp.textContent || "").replace(/\u00a0/g, " ").replace(/^\n/, "");
 }
 
-function sanitizeColorFragment(html) {
-  const template = document.createElement("template");
-  template.innerHTML = String(html || "");
-  const frag = document.createDocumentFragment();
-
-  template.content.childNodes.forEach((node, idx, arr) => {
-    const converted = sanitizeNodeForFragment(node, document);
-    // 마지막 블록의 trailing <br>은 중복 줄바꿈 방지를 위해 정리
-    if (
-      idx === arr.length - 1 &&
-      BLOCK_TAGS.has(node.tagName) &&
-      converted.length > 0 &&
-      converted[converted.length - 1].tagName === "BR"
-    ) {
-      converted.pop();
-    }
-    converted.forEach(el => frag.appendChild(el));
-  });
-
-  return frag;
-}
-
-function serializeSanitizedHtml(html) {
-  const holder = document.createElement("div");
-  holder.appendChild(sanitizeColorFragment(html));
-  return holder.innerHTML;
+function bodyToText(body) {
+  if (typeof body !== "string") return "";
+  if (body.startsWith(NOTE_HTML_PREFIX)) {
+    return legacyHtmlToText(body.slice(NOTE_HTML_PREFIX.length));
+  }
+  return body;
 }
 
 function normalizeNoteRecord(raw, index = 0) {
@@ -609,16 +547,7 @@ function normalizeNoteRecord(raw, index = 0) {
     : `note_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 7)}`;
   const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : "제목 없음";
   const color = normalizeColor(raw.color) || "#665744";
-
-  let body = "";
-  if (typeof raw.body === "string") {
-    if (raw.body.startsWith(NOTE_HTML_PREFIX)) {
-      const cleanHtml = serializeSanitizedHtml(raw.body.slice(NOTE_HTML_PREFIX.length));
-      body = NOTE_HTML_PREFIX + cleanHtml;
-    } else {
-      body = raw.body;
-    }
-  }
+  const body = bodyToText(raw.body);
 
   return {
     id,
@@ -657,38 +586,8 @@ function formatDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function fragmentToPlainText(frag) {
-  const temp = document.createElement("div");
-  temp.appendChild(frag);
-  temp.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
-  return (temp.textContent || "").replace(/\u00a0/g, " ");
-}
-
 function getNotePreview(note) {
-  if (typeof note.body === "string" && note.body.startsWith(NOTE_HTML_PREFIX)) {
-    const text = fragmentToPlainText(sanitizeColorFragment(note.body.slice(NOTE_HTML_PREFIX.length)));
-    return text.replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
-  }
-  return String(note.body || "").replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function renderNoteBody(value) {
-  const area = document.getElementById("noteBody");
-  area.innerHTML = "";
-  if (typeof value === "string" && value.startsWith(NOTE_HTML_PREFIX)) {
-    area.appendChild(sanitizeColorFragment(value.slice(NOTE_HTML_PREFIX.length)));
-  } else {
-    const lines = String(value || "").split("\n");
-    lines.forEach((line, i) => {
-      if (i > 0) area.appendChild(document.createElement("br"));
-      area.appendChild(document.createTextNode(line));
-    });
-  }
-}
-
-function getNoteBodyValue() {
-  const html = serializeSanitizedHtml(document.getElementById("noteBody").innerHTML);
-  return NOTE_HTML_PREFIX + html;
+  return bodyToText(note?.body).replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /* 설정 메뉴 & 백업/복원/초기화 */
@@ -930,12 +829,13 @@ function setColorButtonState(color) {
   document.querySelectorAll(".note-color-btn").forEach(button => {
     button.classList.toggle("selected-color", button.dataset.color === color);
   });
+  noteBodyEl.style.color = color;
 }
 
 function enterEditMode(focusTitle = false) {
   noteEditor.classList.add("editing");
   noteTitleInput.readOnly = false;
-  noteBodyEl.contentEditable = "true";
+  noteBodyEl.readOnly = false;
   noteHint.textContent = "저장 버튼을 누르면 목록에 반영돼요.";
   if (focusTitle) noteTitleInput.focus();
 }
@@ -943,7 +843,7 @@ function enterEditMode(focusTitle = false) {
 function exitEditMode() {
   noteEditor.classList.remove("editing");
   noteTitleInput.readOnly = true;
-  noteBodyEl.contentEditable = "false";
+  noteBodyEl.readOnly = true;
   noteHint.textContent = "제목이나 본문을 누르면 수정 모드로 전환돼요.";
 }
 
@@ -958,7 +858,7 @@ function openNoteModal(noteId = null) {
     noteTitleInput.value = existing.title || "";
     selectedNoteColor = normalizeColor(existing.color) || "#665744";
     setColorButtonState(selectedNoteColor);
-    renderNoteBody(existing.body || "");
+    noteBodyEl.value = bodyToText(existing.body || "");
     deleteNoteBtn.classList.remove("hidden");
     exitEditMode();
   } else {
@@ -966,7 +866,7 @@ function openNoteModal(noteId = null) {
     noteTitleInput.value = "";
     selectedNoteColor = "#665744";
     setColorButtonState(selectedNoteColor);
-    renderNoteBody("");
+    noteBodyEl.value = "";
     deleteNoteBtn.classList.add("hidden");
     enterEditMode(true);
   }
@@ -992,21 +892,12 @@ function closeNoteModal(fromPopstate = false) {
 }
 
 document.querySelectorAll(".note-color-btn").forEach(button => {
-  button.addEventListener("mousedown", e => e.preventDefault());
   button.addEventListener("click", () => {
     const color = normalizeColor(button.dataset.color) || "#665744";
     selectedNoteColor = color;
     setColorButtonState(color);
     enterEditMode(false);
-
     noteBodyEl.focus();
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-      document.execCommand("styleWithCSS", false, true);
-      document.execCommand("foreColor", false, color);
-    } else {
-      noteBodyEl.style.color = color;
-    }
   });
 });
 
@@ -1022,7 +913,7 @@ noteTitleInput.addEventListener("click", () => {
 });
 
 noteBodyEl.addEventListener("click", () => {
-  if (noteBodyEl.contentEditable !== "true") {
+  if (noteBodyEl.readOnly) {
     enterEditMode(false);
     noteBodyEl.focus();
   }
@@ -1030,10 +921,9 @@ noteBodyEl.addEventListener("click", () => {
 
 document.getElementById("saveNoteBtn").addEventListener("click", () => {
   const title = noteTitleInput.value.trim();
-  const body = getNoteBodyValue();
-  const plainText = getNotePreview({ body }).trim();
+  const body = noteBodyEl.value;
 
-  if (!title && !plainText) {
+  if (!title && !body.trim()) {
     alert("제목이나 내용을 입력해 주세요.");
     return;
   }
