@@ -676,6 +676,7 @@ function readNotes() {
 let notes = readNotes();
 let selectedNoteId = null;
 let selectedNoteColor = "#665744";
+let pendingTypingColor = null;
 let modalHistoryPushed = false;
 let savedRange = null;
 
@@ -713,7 +714,7 @@ function getNoteBodyValue() {
   return NOTE_HTML_PREFIX + serializeSanitizedHtml(document.getElementById("noteBody").innerHTML);
 }
 
-/* 선택 영역 저장 & 부분 색상 적용 */
+/* 선택 영역 저장 & 부분/선제 색상 적용 */
 
 const noteModal = document.getElementById("noteModal");
 const noteEditor = document.getElementById("noteEditor");
@@ -740,17 +741,35 @@ function restoreSavedSelection() {
   return true;
 }
 
-function applyColorToSelection(color) {
+function applyTypingColorCommand(color) {
+  try {
+    document.execCommand("styleWithCSS", false, true);
+    document.execCommand("foreColor", false, color);
+  } catch {}
+}
+
+function applyColorToSelectionOrCaret(color) {
   enterEditMode(false);
   noteBodyEl.focus();
 
   const hasRange = restoreSavedSelection();
   const sel = window.getSelection();
-  if (!hasRange || !sel || sel.rangeCount === 0) return;
+  if (!hasRange || !sel || sel.rangeCount === 0) {
+    pendingTypingColor = color;
+    applyTypingColorCommand(color);
+    return;
+  }
 
   const range = sel.getRangeAt(0);
-  if (range.collapsed) return;
+  if (range.collapsed) {
+    // 글씨를 쓰기 전 상태: 다음 입력부터 해당 색상으로 쓰기
+    pendingTypingColor = color;
+    applyTypingColorCommand(color);
+    return;
+  }
 
+  // 선택한 글자만 색 변경
+  pendingTypingColor = null;
   const extracted = range.extractContents();
   const wrapper = document.createElement("span");
   wrapper.setAttribute("style", `color:${color}`);
@@ -767,6 +786,62 @@ function applyColorToSelection(color) {
   sel.removeAllRanges();
   sel.addRange(nextRange);
   savedRange = nextRange.cloneRange();
+}
+
+function wrapInsertedTextWithPendingColor(e) {
+  if (!pendingTypingColor || noteBodyEl.contentEditable !== "true") return;
+  if (e.isComposing) return;
+  if (e.inputType && !e.inputType.startsWith("insert")) return;
+
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+  if (!range.collapsed) return;
+
+  const node = range.startContainer;
+  if (!noteBodyEl.contains(node)) return;
+
+  // 이미 허용 색상의 span 안에 있으면 중복 감싸기 생략
+  let cur = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  while (cur && cur !== noteBodyEl) {
+    if (cur.tagName === "SPAN" && normalizeColor(cur.style.color)) {
+      return;
+    }
+    cur = cur.parentElement;
+  }
+
+  const color = pendingTypingColor;
+  if (node.nodeType === Node.TEXT_NODE && node.textContent && node.textContent.length > 0) {
+    const offset = range.startOffset;
+    const text = node.textContent;
+    const start = Math.max(0, offset - 1);
+    const typedChar = text.slice(start, offset);
+    if (!typedChar || typedChar === "\n") return;
+
+    const before = text.slice(0, start);
+    const after = text.slice(offset);
+
+    const span = document.createElement("span");
+    span.setAttribute("style", `color:${color}`);
+    span.textContent = typedChar;
+
+    const parent = node.parentNode;
+    if (!parent) return;
+
+    const frag = document.createDocumentFragment();
+    if (before) frag.appendChild(document.createTextNode(before));
+    frag.appendChild(span);
+    if (after) frag.appendChild(document.createTextNode(after));
+
+    parent.replaceChild(frag, node);
+
+    const nextRange = document.createRange();
+    nextRange.setStart(span.firstChild, span.firstChild.length);
+    nextRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(nextRange);
+    savedRange = nextRange.cloneRange();
+  }
 }
 
 document.addEventListener("selectionchange", captureSelectionIfInsideBody);
@@ -1008,7 +1083,7 @@ function enterEditMode(focusTitle = false) {
   noteEditor.classList.add("editing");
   noteTitleInput.readOnly = false;
   noteBodyEl.contentEditable = "true";
-  noteHint.textContent = "글자를 선택한 뒤 글씨색상을 누르면 그 부분만 색이 바뀌어요.";
+  noteHint.textContent = "글씨색상을 먼저 누르면 그 색으로 입력되고, 선택한 글자만 색을 바꿀 수도 있어요.";
   if (focusTitle) noteTitleInput.focus();
 }
 
@@ -1024,6 +1099,7 @@ function openNoteModal(noteId = null) {
 
   selectedNoteId = noteId;
   savedRange = null;
+  pendingTypingColor = null;
   const existing = noteId ? notes.find(n => n.id === noteId) : null;
 
   if (existing) {
@@ -1055,6 +1131,7 @@ function closeNoteModal(fromPopstate = false) {
   noteModal.classList.remove("show");
   document.body.classList.remove("modal-open");
   savedRange = null;
+  pendingTypingColor = null;
   exitEditMode();
   if (!fromPopstate && modalHistoryPushed) {
     modalHistoryPushed = false;
@@ -1075,7 +1152,7 @@ document.querySelectorAll(".note-color-btn").forEach(button => {
     const color = normalizeColor(button.dataset.color) || "#665744";
     selectedNoteColor = color;
     setColorButtonState(color);
-    applyColorToSelection(color);
+    applyColorToSelectionOrCaret(color);
   });
 });
 
@@ -1095,6 +1172,13 @@ noteBodyEl.addEventListener("click", () => {
     enterEditMode(false);
     noteBodyEl.focus();
   }
+  if (pendingTypingColor) {
+    applyTypingColorCommand(pendingTypingColor);
+  }
+});
+
+noteBodyEl.addEventListener("input", e => {
+  wrapInsertedTextWithPendingColor(e);
 });
 
 noteBodyEl.addEventListener("keydown", e => {
@@ -1117,6 +1201,10 @@ noteBodyEl.addEventListener("keydown", e => {
   sel.removeAllRanges();
   sel.addRange(afterRange);
   savedRange = afterRange.cloneRange();
+
+  if (pendingTypingColor) {
+    applyTypingColorCommand(pendingTypingColor);
+  }
 
   noteBodyEl.scrollTop = noteBodyEl.scrollHeight;
 });
@@ -1165,6 +1253,7 @@ document.getElementById("saveNoteBtn").addEventListener("click", () => {
   renderNoteBody(body);
   deleteNoteBtn.classList.remove("hidden");
   savedRange = null;
+  pendingTypingColor = null;
   window.getSelection()?.removeAllRanges();
   noteBodyEl.blur();
   noteTitleInput.blur();
