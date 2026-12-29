@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -145,6 +144,7 @@ main {
   font-family: Georgia, serif;
   font-weight: normal;
   font-size: 24px;
+  margin: 0;
 }
 
 .month-title button {
@@ -367,12 +367,46 @@ main {
   border: 1px solid #EEE5D8;
   border-radius: 8px;
   background: #FFFDF9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tip-item.selected {
   background: #EDE1D0;
   border-color: #B9A58B;
 }
+
+.tip-item-text {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.tip-drag-handle {
+  display: none;
+  flex: 0 0 27px;
+  width: 27px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  color: #92775D;
+  font-size: 21px;
+  letter-spacing: -3px;
+  cursor: grab;
+}
+
+.tip-list.reorder-mode .tip-drag-handle { display: flex; }
+.tip-list.reorder-mode .tip-item { touch-action: none; }
+.tip-item.dragging {
+  opacity: .55;
+  border: 2px dashed #92775D;
+  background: #F2EADB;
+}
+.tip-item.drag-over { border-top: 3px solid #92775D; }
 
 .tip-item-title {
   display: block;
@@ -468,7 +502,7 @@ main {
   align-items: center;
   gap: 9px;
   margin-bottom: 13px;
-  flex: 0 0 auto;
+  flex-shrink: 0;
 }
 
 .tip-title-input {
@@ -497,35 +531,13 @@ main {
   padding: 9px 17px;
   font-size: 13px;
   font-weight: bold;
-}
-
-/* 수정 / 저장 버튼 색상 */
-
-.tip-save-btn.edit-mode {
-  background: #C18A58;
-}
-
-.tip-save-btn.save-mode {
-  background: #92775D;
-}
-
-/* 읽기 모드 */
-
-.tip-title-input:read-only {
-  border-bottom-color: transparent;
-  cursor: default;
-}
-
-.tip-body.read-mode {
-  cursor: default;
-}
-
-.tip-body.read-mode:focus {
-  outline: none;
-}
-
-.tip-color-toolbar.read-mode {
   display: none;
+}
+
+.tip-editor.editing .tip-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .tip-color-toolbar {
@@ -535,7 +547,7 @@ main {
   gap: 10px;
   padding: 12px 3px 10px;
   border-top: 1px solid #E8DDCC;
-  flex: 0 0 auto;
+  flex-shrink: 0;
   background: #FFFCF5;
 }
 
@@ -561,8 +573,8 @@ main {
 
 .tip-body {
   width: 100%;
-  flex: 1 1 0;
-  min-height: 0;
+  flex: 1;
+  min-height: 200px;
   border: none;
   outline: none;
   background: transparent;
@@ -574,7 +586,6 @@ main {
   overflow-wrap: anywhere;
   overflow-y: auto;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 
 .tip-body:empty::before {
@@ -583,13 +594,36 @@ main {
   pointer-events: none;
 }
 
+.tip-editor:not(.editing) .tip-title-input,
+.tip-editor:not(.editing) .tip-body {
+  cursor: text;
+}
+
+.tip-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
 .tip-editor-hint {
   font-size: 11px;
   color: #B09D85;
-  text-align: right;
-  padding: 0 3px 5px;
-  flex-shrink: 0;
 }
+
+.tip-delete-btn {
+  margin-left: auto;
+  border: 1px solid #E7C9C5;
+  border-radius: 18px;
+  background: #FFF4F2;
+  color: #C05A50;
+  padding: 8px 15px;
+  font-size: 12px;
+}
+
+.tip-delete-btn.hidden { display: none; }
 
 /* 책장 넘김 효과 */
 
@@ -666,30 +700,6 @@ main {
   .weight { font-size: 10px; }
   .move button { padding: 9px 10px; font-size: 12px; }
 }
-
-
-/* 휴대폰 자판기가 올라왔을 때 팁 창을 보이는 화면 높이에 맞춥니다. */
-.tip-modal.keyboard-open {
-  align-items: flex-start;
-  justify-content: center;
-  padding: 8px 12px;
-}
-
-.tip-modal.keyboard-open .tip-dialog {
-  height: calc(var(--tip-visible-height, 100dvh) - 16px);
-  max-height: calc(var(--tip-visible-height, 100dvh) - 16px);
-  min-height: 0;
-}
-
-.tip-body {
-  min-height: 0;
-  flex: 1 1 0%;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
-  touch-action: pan-y;
-}
-
 </style>
 </head>
 
@@ -703,8 +713,7 @@ main {
   </nav>
 
   <div class="settings-wrap">
-    <button class="settings-btn" id="settingsBtn"
-      aria-label="설정">⚙</button>
+    <button class="settings-btn" id="settingsBtn" aria-label="설정">⚙</button>
 
     <div class="settings-menu" id="settingsMenu">
       <button id="backupBtn">↓ 백업하기</button>
@@ -712,8 +721,7 @@ main {
       <button id="clearBtn" class="danger">모든 데이터 지우기</button>
     </div>
 
-    <input type="file" id="restoreFile"
-      accept=".json,application/json" hidden>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </div>
 </header>
 
@@ -723,7 +731,6 @@ main {
 
 <section id="calendar">
   <div class="panel">
-
     <div class="month-title">
       <button id="prevMonth">‹</button>
       <h2 id="monthLabel"></h2>
@@ -738,27 +745,19 @@ main {
 
 <section id="notebook">
   <div class="paper" id="paper">
-
     <div class="weight-area">
       <label id="paperDate"></label>
       <div>
-        <input id="weightInput" type="number"
-          step="0.1" min="0" placeholder="0.0">
+        <input id="weightInput" type="number" step="0.1" min="0" placeholder="0.0">
       </div>
     </div>
 
     <div class="color-toolbar">
       <span>글씨 색상</span>
 
-      <button class="color-btn selected-color"
-        data-color="#665744"
-        style="background:#665744"
-        aria-label="기본 색상"></button>
-
-      <button class="color-btn"
-        data-color="#D9534F"
-        style="background:#D9534F"
-        aria-label="빨강"></button>
+      <button class="color-btn selected-color" data-color="#665744" style="background:#665744" aria-label="기본 색상"></button>
+      <button class="color-btn" data-color="#D9534F" style="background:#D9534F" aria-label="빨강"></button>
+      <button class="color-btn" data-color="#3478C8" style="background:#3478C8" aria-label="파랑"></button>
     </div>
 
     <div class="memo-lines" id="memoLines"></div>
@@ -775,7 +774,6 @@ main {
 
 <section id="tips">
   <div class="tips-panel">
-
     <div class="tips-heading">
       <h2>팁</h2>
       <button class="new-tip-btn" id="newTipBtn">＋ 새 팁</button>
@@ -784,64 +782,44 @@ main {
     <div class="tip-list" id="tipList"></div>
 
     <div class="tip-modal" id="tipModal">
-      <div class="tip-dialog" role="dialog" aria-modal="true"
-        aria-labelledby="tipModalTitle">
-
+      <div class="tip-dialog" role="dialog" aria-modal="true" aria-labelledby="tipModalTitle">
         <div class="tip-modal-heading">
           <strong id="tipModalTitle">새 팁 작성</strong>
-          <button class="tip-close-btn" id="closeTipBtn"
-            aria-label="닫기">×</button>
+          <button class="tip-close-btn" id="closeTipBtn" aria-label="닫기">×</button>
         </div>
 
-        <div class="tip-editor">
+        <div class="tip-editor" id="tipEditor">
           <div class="tip-title-row">
-            <input class="tip-title-input" id="tipTitle"
-              type="text" placeholder="제목을 입력하세요">
-
-            <button class="tip-save-btn" id="saveTipBtn">저장</button>
+            <input class="tip-title-input" id="tipTitle" type="text" placeholder="제목을 입력하세요" readonly>
+            <button type="button" class="tip-save-btn" id="saveTipBtn">저장</button>
           </div>
 
           <div class="tip-color-toolbar" id="tipColorToolbar">
             <span>글씨 색상</span>
-            <button type="button" class="tip-color-btn selected-color"
-              data-color="#665744" style="background:#665744"
-              aria-label="기본 색상"></button>
-            <button type="button" class="tip-color-btn"
-              data-color="#D9534F" style="background:#D9534F"
-              aria-label="빨강"></button>
-            <button type="button" class="tip-color-btn"
-              data-color="#3478C8" style="background:#3478C8"
-              aria-label="파랑"></button>
+            <button type="button" class="tip-color-btn selected-color" data-color="#665744" style="background:#665744" aria-label="기본 색상"></button>
+            <button type="button" class="tip-color-btn" data-color="#D9534F" style="background:#D9534F" aria-label="빨강"></button>
+            <button type="button" class="tip-color-btn" data-color="#3478C8" style="background:#3478C8" aria-label="파랑"></button>
           </div>
-
-          <div class="tip-body" id="tipBody" contenteditable="true"
-            role="textbox" aria-multiline="true"
-            data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
-
-          <div class="tip-editor-hint" id="tipHint"></div>
+          <div class="tip-body" id="tipBody" contenteditable="false" role="textbox" aria-multiline="true" data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
+          <div class="tip-footer-row">
+            <div class="tip-editor-hint" id="tipHint">제목이나 본문을 누르면 수정 모드로 전환돼요.</div>
+            <button type="button" class="tip-delete-btn hidden" id="deleteTipBtn">삭제</button>
+          </div>
         </div>
       </div>
     </div>
-
   </div>
 </section>
 
 </main>
 
 <script>
-
-/* 기본 데이터 */
-
 const today = new Date();
-today.setHours(0,0,0,0);
+today.setHours(0, 0, 0, 0);
 
 let selectedDate = new Date(today);
-
-let currentMonth = new Date(
-  today.getFullYear(),
-  today.getMonth(),
-  1
-);
+let currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+let activeTab = "calendar";
 
 const STORAGE_KEY = "myDiaryRecords";
 const TIPS_KEY = "myDiaryTips";
@@ -852,82 +830,76 @@ function readStorage(keyName, fallback) {
   try {
     const value = localStorage.getItem(keyName);
     return value ? JSON.parse(value) : fallback;
-  } catch(error) {
+  } catch (error) {
     return fallback;
   }
 }
 
-const records = readStorage(STORAGE_KEY, {});
+let records = readStorage(STORAGE_KEY, {});
 let tips = readStorage(TIPS_KEY, []);
 
-if(!Array.isArray(tips)) tips = [];
+if (!records || typeof records !== "object" || Array.isArray(records)) records = {};
+if (!Array.isArray(tips)) tips = [];
 
 const save = () => {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(records)
-  );
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
 };
 
-function saveTips(nextTips = tips) {
-  if(!Array.isArray(nextTips)) {
-    throw new Error("팁 데이터 형식이 올바르지 않습니다.");
-  }
-
-  const json = JSON.stringify(nextTips);
-  localStorage.setItem(TIPS_KEY, json);
-
-  // 실제 저장소에 기록된 값까지 확인한 뒤 화면 데이터에 반영
-  const check = localStorage.getItem(TIPS_KEY);
-  if(check !== json) {
-    throw new Error("팁 저장 내용을 확인할 수 없습니다.");
-  }
-
-  tips = JSON.parse(check);
-  return tips;
+function saveTips() {
+  localStorage.setItem(TIPS_KEY, JSON.stringify(tips));
 }
 
 const key = date => {
   const y = date.getFullYear();
-  const m = String(date.getMonth()+1).padStart(2,"0");
-  const d = String(date.getDate()).padStart(2,"0");
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 };
 
 function getRecord() {
   const dateKey = key(selectedDate);
-
-  if(!records[dateKey]) {
-    records[dateKey] = {weight:"",memo:[]};
+  if (!records[dateKey]) {
+    records[dateKey] = { weight: "", memo: [] };
   }
-
-  if(!records[dateKey].memo) {
+  if (!Array.isArray(records[dateKey].memo)) {
     records[dateKey].memo = [];
   }
-
   return records[dateKey];
+}
+
+/* 메모 자동 저장 */
+
+function flushNotebookDraft() {
+  const record = getRecord();
+  const weightVal = document.getElementById("weightInput").value;
+  record.weight = weightVal;
+
+  const areas = document.querySelectorAll(".memo-line");
+  if (areas.length > 0) {
+    record.memo = [...areas].map(area => HTML_PREFIX + area.innerHTML);
+  }
+  save();
 }
 
 /* 탭 이동 */
 
-function showTab(tab) {
-  document.getElementById("calendar").style.display =
-    tab === "calendar" ? "block" : "none";
+function showTab(tab, pushHistory = true) {
+  if (activeTab === "notebook" && tab !== "notebook") {
+    flushNotebookDraft();
+  }
 
-  document.getElementById("notebook").style.display =
-    tab === "notebook" ? "block" : "none";
+  activeTab = tab;
+  document.getElementById("calendar").style.display = tab === "calendar" ? "block" : "none";
+  document.getElementById("notebook").style.display = tab === "notebook" ? "block" : "none";
+  document.getElementById("tips").style.display = tab === "tips" ? "block" : "none";
 
-  document.getElementById("tips").style.display =
-    tab === "tips" ? "block" : "none";
+  document.getElementById("calendarTab").classList.toggle("active", tab === "calendar");
+  document.getElementById("notebookTab").classList.toggle("active", tab === "notebook");
+  document.getElementById("tipsTab").classList.toggle("active", tab === "tips");
 
-  document.getElementById("calendarTab")
-    .classList.toggle("active", tab === "calendar");
-
-  document.getElementById("notebookTab")
-    .classList.toggle("active", tab === "notebook");
-
-  document.getElementById("tipsTab")
-    .classList.toggle("active", tab === "tips");
+  if (pushHistory && tab === "notebook") {
+    history.pushState({ view: "notebook", date: key(selectedDate) }, "");
+  }
 }
 
 /* 설정 메뉴 */
@@ -935,16 +907,73 @@ function showTab(tab) {
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsMenu = document.getElementById("settingsMenu");
 
-settingsBtn.addEventListener("click",e => {
+settingsBtn.addEventListener("click", e => {
   e.stopPropagation();
   settingsMenu.classList.toggle("show");
 });
 
-settingsMenu.addEventListener("click",e => {
-  e.stopPropagation();
+settingsMenu.addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", () => settingsMenu.classList.remove("show"));
+
+/* 백업 / 복원 / 초기화 */
+
+document.getElementById("backupBtn").addEventListener("click", () => {
+  flushNotebookDraft();
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    records,
+    tips
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `r-기록-백업-${key(today)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  settingsMenu.classList.remove("show");
 });
 
-document.addEventListener("click",() => {
+const restoreFile = document.getElementById("restoreFile");
+document.getElementById("restoreBtn").addEventListener("click", () => {
+  restoreFile.value = "";
+  restoreFile.click();
+});
+
+restoreFile.addEventListener("change", async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data && typeof data.records === "object" && !Array.isArray(data.records)) {
+      records = data.records;
+      save();
+    }
+    if (Array.isArray(data.tips)) {
+      tips = data.tips;
+      saveTips();
+    }
+    renderCalendar();
+    renderNotebook();
+    renderTipList();
+    alert("복원이 완료되었습니다.");
+  } catch {
+    alert("올바른 백업 JSON 파일이 아닙니다.");
+  }
+  settingsMenu.classList.remove("show");
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if (!confirm("모든 기록과 팁을 삭제할까요?")) return;
+  records = {};
+  tips = [];
+  selectedTipId = null;
+  save();
+  saveTips();
+  renderCalendar();
+  renderNotebook();
+  renderTipList();
   settingsMenu.classList.remove("show");
 });
 
@@ -954,61 +983,55 @@ function renderCalendar() {
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
 
-  document.getElementById("monthLabel").textContent =
-    `${year}년 ${month+1}월`;
+  document.getElementById("monthLabel").textContent = `${year}년 ${month + 1}월`;
 
   const grid = document.getElementById("calendarGrid");
   grid.innerHTML = "";
 
-  ["일","월","화","수","목","금","토"].forEach(day => {
+  ["일", "월", "화", "수", "목", "금", "토"].forEach(day => {
     const el = document.createElement("div");
     el.className = "weekday";
     el.textContent = day;
     grid.appendChild(el);
   });
 
-  const firstDay = new Date(year,month,1).getDay();
-  const lastDate = new Date(year,month+1,0).getDate();
+  const firstDay = new Date(year, month, 1).getDay();
+  const lastDate = new Date(year, month + 1, 0).getDate();
 
-  for(let i=0;i<firstDay;i++) {
+  for (let i = 0; i < firstDay; i++) {
     const empty = document.createElement("div");
     empty.className = "day empty";
     grid.appendChild(empty);
   }
 
-  for(let d=1;d<=lastDate;d++) {
-    const date = new Date(year,month,d);
+  for (let d = 1; d <= lastDate; d++) {
+    const date = new Date(year, month, d);
     const dateKey = key(date);
     const record = records[dateKey] || {};
 
     const cell = document.createElement("div");
     cell.className = "day";
 
-    if(dateKey === key(today)) {
-      cell.classList.add("today");
-    }
-
-    if(dateKey === key(selectedDate)) {
-      cell.classList.add("selected");
-    }
+    if (dateKey === key(today)) cell.classList.add("today");
+    if (dateKey === key(selectedDate)) cell.classList.add("selected");
 
     const number = document.createElement("div");
     number.className = "day-number";
     number.textContent = d;
     cell.appendChild(number);
 
-    if(record.weight) {
+    if (record.weight) {
       const weight = document.createElement("span");
       weight.className = "weight";
       weight.textContent = record.weight;
       cell.appendChild(weight);
     }
 
-    cell.addEventListener("click",() => {
+    cell.addEventListener("click", () => {
       selectedDate = new Date(date);
       renderNotebook();
       renderCalendar();
-      showTab("notebook");
+      showTab("notebook", true);
     });
 
     grid.appendChild(cell);
@@ -1017,12 +1040,7 @@ function renderCalendar() {
 
 /* 글씨 색상 복원 */
 
-const allowedColors = [
-  "#665744",
-  "#D9534F",
-  "#3478C8"
-];
-
+const allowedColors = ["#665744", "#D9534F", "#3478C8"];
 const colorMap = {
   "#665744": "rgb(102, 87, 68)",
   "#D9534F": "rgb(217, 83, 79)",
@@ -1030,212 +1048,159 @@ const colorMap = {
 };
 
 function normalizeColor(color) {
-  if(!color) return null;
-
-  const value = color.replace(/\s/g,"").toLowerCase();
-
-  for(const hex of allowedColors) {
-    if(value === hex.toLowerCase()) return hex;
-
-    const rgb = colorMap[hex].replace(/\s/g,"").toLowerCase();
-
-    if(value === rgb) return hex;
+  if (!color) return null;
+  const value = color.replace(/\s/g, "").toLowerCase();
+  for (const hex of allowedColors) {
+    if (value === hex.toLowerCase()) return hex;
+    if (value === colorMap[hex].replace(/\s/g, "").toLowerCase()) return hex;
   }
-
   return null;
 }
 
-function renderMemoContent(area,value) {
-  if(typeof value === "string" &&
-     value.startsWith(HTML_PREFIX)) {
+function sanitizeColorFragment(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
 
-    const html = value.slice(HTML_PREFIX.length);
+  template.content.querySelectorAll("*").forEach(el => {
+    if (el.tagName !== "SPAN") {
+      if (el.tagName === "BR") return;
+      el.replaceWith(document.createTextNode(el.textContent || ""));
+      return;
+    }
 
-    const template = document.createElement("template");
-    template.innerHTML = html;
+    const color = normalizeColor(el.style.color);
+    if (color) {
+      el.setAttribute("style", `color:${color}`);
+    } else {
+      el.removeAttribute("style");
+    }
 
-    template.content.querySelectorAll("*").forEach(el => {
-
-      if(el.tagName !== "SPAN") {
-        el.replaceWith(
-          document.createTextNode(el.textContent || "")
-        );
-        return;
-      }
-
-      const color = normalizeColor(el.style.color);
-
-      if(color) {
-        el.setAttribute("style",`color:${color}`);
-      } else {
-        el.removeAttribute("style");
-      }
-
-      [...el.attributes].forEach(attr => {
-        if(attr.name !== "style") {
-          el.removeAttribute(attr.name);
-        }
-      });
+    [...el.attributes].forEach(attr => {
+      if (attr.name !== "style") el.removeAttribute(attr.name);
     });
+  });
 
-    area.appendChild(template.content);
+  return template.content;
+}
 
+function renderMemoContent(area, value) {
+  area.innerHTML = "";
+  if (typeof value === "string" && value.startsWith(HTML_PREFIX)) {
+    area.appendChild(sanitizeColorFragment(value.slice(HTML_PREFIX.length)));
   } else {
     area.textContent = value || "";
   }
 }
 
-function saveMemoLine(index,area) {
-  getRecord().memo[index] =
-    HTML_PREFIX + area.innerHTML;
-
+function saveMemoLine(index, area) {
+  getRecord().memo[index] = HTML_PREFIX + area.innerHTML;
   save();
 }
 
 /* 기록 화면 */
 
+let selectedColor = "#665744";
+
+function applyTypingColor() {
+  document.execCommand("styleWithCSS", false, true);
+  document.execCommand("foreColor", false, selectedColor);
+}
+
 function renderNotebook() {
   const dateKey = key(selectedDate);
-  const record = records[dateKey] || {memo:[]};
-
-  const days = [
-    "일요일","월요일","화요일","수요일",
-    "목요일","금요일","토요일"
-  ];
+  const record = records[dateKey] || { memo: [] };
+  const days = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
 
   document.getElementById("paperDate").textContent =
-    `${selectedDate.getFullYear()}년 ${selectedDate.getMonth()+1}월 ${selectedDate.getDate()}일 · ${days[selectedDate.getDay()]}`;
+    `${selectedDate.getFullYear()}년 ${selectedDate.getMonth() + 1}월 ${selectedDate.getDate()}일 · ${days[selectedDate.getDay()]}`;
 
-  document.getElementById("weightInput").value =
-    record.weight || "";
+  document.getElementById("weightInput").value = record.weight || "";
 
   const lines = document.getElementById("memoLines");
   lines.innerHTML = "";
 
-  for(let i=0;i<15;i++) {
-
+  for (let i = 0; i < 15; i++) {
     const area = document.createElement("div");
-
     area.className = "memo-line";
     area.contentEditable = "true";
-    area.setAttribute("role","textbox");
-    area.setAttribute("aria-label",`메모 ${i+1}번째 줄`);
+    area.setAttribute("role", "textbox");
+    area.setAttribute("aria-label", `메모 ${i + 1}번째 줄`);
 
-    renderMemoContent(area,record.memo?.[i]);
+    renderMemoContent(area, record.memo?.[i]);
 
-    area.addEventListener("input",() => {
-      saveMemoLine(i,area);
-    });
+    area.addEventListener("input", () => saveMemoLine(i, area));
+    area.addEventListener("focus", () => applyTypingColor());
 
-    area.addEventListener("focus",() => {
-      applyTypingColor(area);
-    });
-
-    area.addEventListener("keydown",e => {
-
+    area.addEventListener("keydown", e => {
       const selection = window.getSelection();
-
-      if(!selection || !selection.isCollapsed) return;
-      if(!selection.rangeCount) return;
+      if (!selection || !selection.isCollapsed || !selection.rangeCount) return;
 
       const range = selection.getRangeAt(0);
+      if (!area.contains(range.startContainer)) return;
 
-      if(!area.contains(range.startContainer)) return;
-
-      if(e.key === "Enter") {
-
+      if (e.key === "Enter") {
         e.preventDefault();
 
         const splitRange = range.cloneRange();
-        splitRange.setEnd(area,area.childNodes.length);
-
+        splitRange.setEnd(area, area.childNodes.length);
         const fragment = splitRange.extractContents();
 
         const suffix = document.createElement("div");
         suffix.appendChild(fragment);
 
         const currentRecord = getRecord();
-
-        for(let j=14;j>i+1;j--) {
-          currentRecord.memo[j] =
-            currentRecord.memo[j-1] || "";
+        for (let j = 14; j > i + 1; j--) {
+          currentRecord.memo[j] = currentRecord.memo[j - 1] || "";
         }
-
-        currentRecord.memo[i] =
-          HTML_PREFIX + area.innerHTML;
-
-        currentRecord.memo[i+1] =
-          HTML_PREFIX + suffix.innerHTML;
+        currentRecord.memo[i] = HTML_PREFIX + area.innerHTML;
+        currentRecord.memo[i + 1] = HTML_PREFIX + suffix.innerHTML;
 
         save();
         renderNotebook();
 
-        const next =
-          document.querySelectorAll(".memo-line")[i+1];
-
-        if(next) {
+        const next = document.querySelectorAll(".memo-line")[i + 1];
+        if (next) {
           next.focus();
-
           const newRange = document.createRange();
-          newRange.setStart(next,0);
+          newRange.setStart(next, 0);
           newRange.collapse(true);
-
-          const newSelection = window.getSelection();
-          newSelection.removeAllRanges();
-          newSelection.addRange(newRange);
-
-          applyTypingColor(next);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(newRange);
+          applyTypingColor();
         }
-
         return;
       }
 
-      if(e.key === "Backspace") {
-
+      if (e.key === "Backspace") {
         const before = document.createRange();
-
         before.selectNodeContents(area);
-        before.setEnd(range.startContainer,range.startOffset);
+        before.setEnd(range.startContainer, range.startOffset);
 
-        if(before.toString() === "" && i > 0) {
-
+        if (before.toString() === "" && i > 0) {
           e.preventDefault();
-
           const currentRecord = getRecord();
+          const allAreas = document.querySelectorAll(".memo-line");
+          const previous = allAreas[i - 1];
 
-          const allAreas =
-            document.querySelectorAll(".memo-line");
-
-          const previous = allAreas[i-1];
-
-          currentRecord.memo[i-1] =
-            HTML_PREFIX +
-            previous.innerHTML +
-            area.innerHTML;
-
-          for(let j=i;j<14;j++) {
-            currentRecord.memo[j] =
-              currentRecord.memo[j+1] || "";
+          currentRecord.memo[i - 1] = HTML_PREFIX + previous.innerHTML + area.innerHTML;
+          for (let j = i; j < 14; j++) {
+            currentRecord.memo[j] = currentRecord.memo[j + 1] || "";
           }
-
           currentRecord.memo[14] = "";
 
           save();
           renderNotebook();
 
-          const target =
-            document.querySelectorAll(".memo-line")[i-1];
-
-          if(target) {
+          const target = document.querySelectorAll(".memo-line")[i - 1];
+          if (target) {
             target.focus();
-
             const newRange = document.createRange();
             newRange.selectNodeContents(target);
             newRange.collapse(false);
-
-            const newSelection = window.getSelection();
-            newSelection.removeAllRanges();
-            newSelection.addRange(newRange);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(newRange);
           }
         }
       }
@@ -1245,153 +1210,97 @@ function renderNotebook() {
   }
 }
 
-/* 글씨 입력 색상 */
-
-let selectedColor = "#665744";
-
-function applyTypingColor(area) {
-  area.focus();
-
-  const selection = window.getSelection();
-
-  if(!selection) return;
-
-  const range = document.createRange();
-  range.selectNodeContents(area);
-  range.collapse(false);
-
-  selection.removeAllRanges();
-  selection.addRange(range);
-
-  document.execCommand("styleWithCSS",false,true);
-  document.execCommand("foreColor",false,selectedColor);
-}
-
-/* 글씨 색상 변경 */
-
 document.querySelectorAll(".color-btn").forEach(button => {
-
-  button.addEventListener("mousedown",e => {
-    e.preventDefault();
-  });
-
-  button.addEventListener("click",() => {
-
+  button.addEventListener("mousedown", e => e.preventDefault());
+  button.addEventListener("click", () => {
     const color = button.dataset.color;
-
     selectedColor = color;
 
     document.querySelectorAll(".color-btn").forEach(btn => {
-      btn.classList.toggle(
-        "selected-color",
-        btn.dataset.color === color
-      );
+      btn.classList.toggle("selected-color", btn.dataset.color === color);
     });
 
     const selection = window.getSelection();
     const memoLines = document.getElementById("memoLines");
-
-    if(!selection || !selection.rangeCount) return;
+    if (!selection || !selection.rangeCount) return;
 
     const range = selection.getRangeAt(0);
+    if (!memoLines.contains(range.commonAncestorContainer)) return;
 
-    if(!memoLines.contains(range.commonAncestorContainer)) return;
+    document.execCommand("styleWithCSS", false, true);
+    document.execCommand("foreColor", false, color);
 
-    document.execCommand("styleWithCSS",false,true);
-
-    if(!selection.isCollapsed && selection.toString()) {
-
-      document.execCommand("foreColor",false,color);
-
-      document.querySelectorAll(".memo-line").forEach((area,index) => {
-        saveMemoLine(index,area);
+    if (!selection.isCollapsed && selection.toString()) {
+      document.querySelectorAll(".memo-line").forEach((area, index) => {
+        saveMemoLine(index, area);
       });
-
-    } else {
-      document.execCommand("foreColor",false,color);
     }
   });
 });
 
-/* 체중 저장 */
+document.getElementById("weightInput").addEventListener("input", e => {
+  getRecord().weight = e.target.value;
+  save();
+  renderCalendar();
+});
 
-document.getElementById("weightInput")
-  .addEventListener("input",e => {
-    getRecord().weight = e.target.value;
-    save();
-    renderCalendar();
-  });
+/* 상단 탭 & 이동 */
 
-/* 상단 탭 */
+document.getElementById("calendarTab").addEventListener("click", () => {
+  renderCalendar();
+  showTab("calendar", false);
+});
 
-document.getElementById("calendarTab")
-  .addEventListener("click",() => {
-    renderCalendar();
-    showTab("calendar");
-  });
+document.getElementById("notebookTab").addEventListener("click", () => {
+  renderNotebook();
+  showTab("notebook", true);
+});
 
-document.getElementById("notebookTab")
-  .addEventListener("click",() => {
-    renderNotebook();
-    showTab("notebook");
-  });
+document.getElementById("tipsTab").addEventListener("click", () => {
+  renderTipList();
+  showTab("tips", false);
+});
 
-document.getElementById("tipsTab")
-  .addEventListener("click",() => {
-    renderTipList();
-    showTab("tips");
-  });
+document.getElementById("prevMonth").addEventListener("click", () => {
+  currentMonth.setMonth(currentMonth.getMonth() - 1);
+  renderCalendar();
+});
 
-/* 월 이동 */
+document.getElementById("nextMonth").addEventListener("click", () => {
+  currentMonth.setMonth(currentMonth.getMonth() + 1);
+  renderCalendar();
+});
 
-document.getElementById("prevMonth")
-  .addEventListener("click",() => {
-    currentMonth.setMonth(currentMonth.getMonth()-1);
-    renderCalendar();
-  });
+document.getElementById("saveDay").addEventListener("click", () => {
+  flushNotebookDraft();
+  renderCalendar();
+  showTab("calendar", false);
+});
 
-document.getElementById("nextMonth")
-  .addEventListener("click",() => {
-    currentMonth.setMonth(currentMonth.getMonth()+1);
-    renderCalendar();
-  });
+let isTurningPage = false;
+function turnDay(delta) {
+  if (isTurningPage) return;
+  flushNotebookDraft();
+  isTurningPage = true;
 
-/* 기록 저장 및 날짜 이동 */
+  const paper = document.getElementById("paper");
+  const overlay = document.createElement("div");
+  overlay.className = `page-turn-overlay ${delta > 0 ? "turn-next" : "turn-prev"}`;
+  paper.appendChild(overlay);
 
-document.getElementById("saveDay")
-  .addEventListener("click",() => {
-    save();
-    renderCalendar();
-    showTab("calendar");
-  });
+  selectedDate.setDate(selectedDate.getDate() + delta);
+  currentMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+  renderNotebook();
+  renderCalendar();
 
-document.getElementById("prevDay")
-  .addEventListener("click",() => {
+  overlay.addEventListener("animationend", () => {
+    overlay.remove();
+    isTurningPage = false;
+  }, { once: true });
+}
 
-    selectedDate.setDate(selectedDate.getDate()-1);
-
-    currentMonth = new Date(
-      selectedDate.getFullYear(),
-      selectedDate.getMonth(),1
-    );
-
-    renderNotebook();
-    renderCalendar();
-  });
-
-document.getElementById("nextDay")
-  .addEventListener("click",() => {
-
-    selectedDate.setDate(selectedDate.getDate()+1);
-
-    currentMonth = new Date(
-      selectedDate.getFullYear(),
-      selectedDate.getMonth(),1
-    );
-
-    renderNotebook();
-    renderCalendar();
-  });
+document.getElementById("prevDay").addEventListener("click", () => turnDay(-1));
+document.getElementById("nextDay").addEventListener("click", () => turnDay(1));
 
 /* 팁 글씨 색상 및 내용 처리 */
 
@@ -1399,107 +1308,150 @@ let selectedTipColor = "#665744";
 
 function setTipColorButtonState(color) {
   document.querySelectorAll(".tip-color-btn").forEach(button => {
-    button.classList.toggle(
-      "selected-color",
-      button.dataset.color === color
-    );
+    button.classList.toggle("selected-color", button.dataset.color === color);
   });
 }
 
 function renderTipBody(value) {
   const area = document.getElementById("tipBody");
   area.innerHTML = "";
-
-  if(typeof value !== "string" || !value) return;
-
-  // 새 형식으로 저장된 내용은 줄바꿈과 글씨 색상을 유지하며 안전하게 복원합니다.
-  if(value.startsWith(TIP_HTML_PREFIX)) {
-    const template = document.createElement("template");
-    template.innerHTML = value.slice(TIP_HTML_PREFIX.length);
-
-    function cleanTipNodes(parent) {
-      [...parent.childNodes].forEach(node => {
-        if(node.nodeType === Node.TEXT_NODE) return;
-        if(node.nodeType !== Node.ELEMENT_NODE) {
-          node.remove();
-          return;
-        }
-
-        const tag = node.tagName;
-
-        // 편집기에서 사용하는 줄바꿈/문단 태그와 색상 span만 유지합니다.
-        if(!["SPAN", "BR", "DIV", "P"].includes(tag)) {
-          if(["SCRIPT", "STYLE", "IFRAME", "OBJECT"].includes(tag)) {
-            node.remove();
-            return;
-          }
-          const fragment = document.createDocumentFragment();
-          while(node.firstChild) fragment.appendChild(node.firstChild);
-          cleanTipNodes(fragment);
-          node.replaceWith(fragment);
-          return;
-        }
-
-        if(tag === "SPAN") {
-          const color = normalizeColor(node.style.color);
-          [...node.attributes].forEach(attr => node.removeAttribute(attr.name));
-          if(color) node.style.color = color;
-        } else {
-          [...node.attributes].forEach(attr => node.removeAttribute(attr.name));
-        }
-
-        if(tag !== "BR") cleanTipNodes(node);
-      });
-    }
-
-    cleanTipNodes(template.content);
-    area.appendChild(template.content);
-    return;
+  if (typeof value === "string" && value.startsWith(TIP_HTML_PREFIX)) {
+    area.appendChild(sanitizeColorFragment(value.slice(TIP_HTML_PREFIX.length)));
+  } else {
+    area.textContent = value || "";
   }
-
-  // 이전 버전의 일반 텍스트 팁도 그대로 표시합니다.
-  area.textContent = value;
-}
-
-function getTipBodyText() {
-  return document.getElementById("tipBody").innerText
-    .replace(/\r/g, "");
 }
 
 function getTipBodyValue() {
-  return TIP_HTML_PREFIX +
-    document.getElementById("tipBody").innerHTML;
+  return TIP_HTML_PREFIX + document.getElementById("tipBody").innerHTML;
 }
 
 document.querySelectorAll(".tip-color-btn").forEach(button => {
-
   button.addEventListener("mousedown", e => e.preventDefault());
-
   button.addEventListener("click", () => {
-
     const color = button.dataset.color;
-
     selectedTipColor = color;
     setTipColorButtonState(color);
+    enterTipEditMode(false);
 
     const area = document.getElementById("tipBody");
     area.focus();
-
     document.execCommand("styleWithCSS", false, true);
     document.execCommand("foreColor", false, color);
   });
 });
 
-/* 팁 목록 */
+/* 팁 목록, 2초 길게 눌러 순서 변경, 2초 후 자동 해제 */
 
 let selectedTipId = null;
-let isTipEditing = false;
+let tipLongPressTimer = null;
+let tipReorderExitTimer = null;
+let tipReorderMode = false;
+let tipDraggingElement = null;
+let tipPointerStart = null;
+let suppressTipClick = false;
+
+function getTipPreview(tip) {
+  if (typeof tip.body === "string" && tip.body.startsWith(TIP_HTML_PREFIX)) {
+    const temp = document.createElement("div");
+    temp.innerHTML = tip.body.slice(TIP_HTML_PREFIX.length);
+    return temp.textContent || "";
+  }
+  return tip.body || "";
+}
+
+function clearTipLongPressTimer() {
+  if (tipLongPressTimer) {
+    clearTimeout(tipLongPressTimer);
+    tipLongPressTimer = null;
+  }
+}
+
+function clearTipReorderExitTimer() {
+  if (tipReorderExitTimer) {
+    clearTimeout(tipReorderExitTimer);
+    tipReorderExitTimer = null;
+  }
+}
+
+function scheduleTipReorderExit() {
+  clearTipReorderExitTimer();
+  tipReorderExitTimer = setTimeout(() => {
+    tipReorderMode = false;
+    tipReorderExitTimer = null;
+    renderTipList();
+  }, 2000);
+}
+
+function startTipLongPress(e, button) {
+  if (e.button !== undefined && e.button !== 0) return;
+  clearTipReorderExitTimer();
+  tipPointerStart = { x: e.clientX, y: e.clientY };
+  clearTipLongPressTimer();
+
+  tipLongPressTimer = setTimeout(() => {
+    tipReorderMode = true;
+    suppressTipClick = true;
+    tipDraggingElement = button;
+    button.classList.add("dragging");
+    document.getElementById("tipList").classList.add("reorder-mode");
+    try { button.setPointerCapture(e.pointerId); } catch {}
+  }, 2000);
+}
+
+function moveTipPointer(e) {
+  if (tipPointerStart && !tipReorderMode) {
+    const dx = Math.abs(e.clientX - tipPointerStart.x);
+    const dy = Math.abs(e.clientY - tipPointerStart.y);
+    if (dx > 8 || dy > 8) {
+      clearTipLongPressTimer();
+      tipPointerStart = null;
+    }
+    return;
+  }
+
+  if (!tipReorderMode || !tipDraggingElement) return;
+
+  const list = document.getElementById("tipList");
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(".tip-item");
+
+  list.querySelectorAll(".tip-item").forEach(item => item.classList.remove("drag-over"));
+
+  if (target && target !== tipDraggingElement) {
+    const rect = target.getBoundingClientRect();
+    const after = e.clientY > rect.top + rect.height / 2;
+    list.insertBefore(tipDraggingElement, after ? target.nextSibling : target);
+    target.classList.add("drag-over");
+  }
+}
+
+function endTipPointer() {
+  clearTipLongPressTimer();
+  tipPointerStart = null;
+
+  if (!tipReorderMode) return;
+
+  const list = document.getElementById("tipList");
+  if (tipDraggingElement) {
+    const orderedIds = [...list.querySelectorAll(".tip-item")].map(el => el.dataset.tipId);
+    tips.sort((a, b) => orderedIds.indexOf(a.id) - orderedIds.indexOf(b.id));
+    saveTips();
+
+    tipDraggingElement.classList.remove("dragging");
+    tipDraggingElement = null;
+  }
+
+  list.querySelectorAll(".tip-item").forEach(item => item.classList.remove("drag-over"));
+  setTimeout(() => { suppressTipClick = false; }, 120);
+  scheduleTipReorderExit();
+}
 
 function renderTipList() {
   const list = document.getElementById("tipList");
   list.innerHTML = "";
+  list.classList.toggle("reorder-mode", tipReorderMode);
 
-  if(tips.length === 0) {
+  if (tips.length === 0) {
     const empty = document.createElement("div");
     empty.className = "tip-empty";
     empty.textContent = "아직 저장된 팁이 없어요. 새 팁을 만들어 보세요.";
@@ -1508,13 +1460,20 @@ function renderTipList() {
   }
 
   tips.forEach(tip => {
-
     const button = document.createElement("button");
+    button.type = "button";
     button.className = "tip-item";
+    button.dataset.tipId = tip.id;
 
-    if(tip.id === selectedTipId) {
-      button.classList.add("selected");
-    }
+    if (tip.id === selectedTipId) button.classList.add("selected");
+
+    const handle = document.createElement("span");
+    handle.className = "tip-drag-handle";
+    handle.textContent = "⠿";
+    handle.setAttribute("aria-hidden", "true");
+
+    const textWrap = document.createElement("span");
+    textWrap.className = "tip-item-text";
 
     const title = document.createElement("span");
     title.className = "tip-item-title";
@@ -1522,662 +1481,189 @@ function renderTipList() {
 
     const preview = document.createElement("span");
     preview.className = "tip-item-preview";
+    preview.textContent = getTipPreview(tip) || "내용 없음";
 
-    const previewText = typeof tip.body === "string" &&
-      tip.body.startsWith(TIP_HTML_PREFIX)
-        ? (() => {
-            const temp = document.createElement("div");
-            temp.innerHTML = tip.body.slice(TIP_HTML_PREFIX.length);
-            return temp.textContent || "";
-          })()
-        : (tip.body || "");
+    textWrap.appendChild(title);
+    textWrap.appendChild(preview);
+    button.appendChild(handle);
+    button.appendChild(textWrap);
 
-    preview.textContent = previewText || "내용 없음";
-
-    button.appendChild(title);
-    button.appendChild(preview);
-
-    button.addEventListener("click",() => {
+    button.addEventListener("click", () => {
+      if (suppressTipClick || tipReorderMode) {
+        suppressTipClick = false;
+        return;
+      }
       openTip(tip.id);
     });
+
+    button.addEventListener("pointerdown", e => startTipLongPress(e, button));
+    button.addEventListener("pointermove", e => moveTipPointer(e));
+    button.addEventListener("pointerup", endTipPointer);
+    button.addEventListener("pointercancel", endTipPointer);
 
     list.appendChild(button);
   });
 }
 
-/* 팁 모달 */
+/* 팁 모달 & 자동 수정 모드 */
 
-function showTipModal(isNew) {
-  const modal = document.getElementById("tipModal");
+const tipModal = document.getElementById("tipModal");
+const tipEditor = document.getElementById("tipEditor");
+const tipTitleInput = document.getElementById("tipTitle");
+const tipBodyEl = document.getElementById("tipBody");
+const deleteTipBtn = document.getElementById("deleteTipBtn");
+let tipModalOpenedViaHistory = false;
 
-  document.getElementById("tipModalTitle").textContent =
-    isNew ? "새 팁 작성" : "팁 보기";
-
-  modal.classList.add("show");
-
-  if(isNew) {
-    document.getElementById("tipTitle").focus();
+function enterTipEditMode(focusTarget = null) {
+  tipEditor.classList.add("editing");
+  tipTitleInput.readOnly = false;
+  tipBodyEl.contentEditable = "true";
+  if (focusTarget === "title") {
+    tipTitleInput.focus();
+  } else if (focusTarget === "body") {
+    tipBodyEl.focus();
   }
 }
 
-function closeTipModal() {
-  document.getElementById("tipModal").classList.remove("show");
-  isTipEditing = false;
-  renderTipList();
+function setTipReadOnlyMode() {
+  tipEditor.classList.remove("editing");
+  tipTitleInput.readOnly = true;
+  tipBodyEl.contentEditable = "false";
 }
 
-/* 팁 읽기 / 수정 모드 */
+function persistCurrentTip(requireNonEmpty = false) {
+  const title = tipTitleInput.value.trim();
+  const body = getTipBodyValue();
+  const plainText = tipBodyEl.textContent.trim();
 
-function setTipEditMode(editing) {
-
-  isTipEditing = editing;
-
-  const title = document.getElementById("tipTitle");
-  const body = document.getElementById("tipBody");
-  const toolbar = document.getElementById("tipColorToolbar");
-  const button = document.getElementById("saveTipBtn");
-
-  title.readOnly = !editing;
-
-  body.contentEditable = editing ? "true" : "false";
-
-  body.classList.toggle("read-mode", !editing);
-
-  toolbar.classList.toggle("read-mode", !editing);
-
-  button.textContent = editing ? "저장" : "수정";
-
-  button.classList.toggle("edit-mode", !editing);
-  button.classList.toggle("save-mode", editing);
-
-  if(editing) {
-    body.focus();
-  } else {
-    title.blur();
-    body.blur();
-  }
-}
-
-/* 기존 팁 열기 - 처음에는 읽기 모드 */
-
-function openTip(id) {
-
-  // 목록을 열 때마다 저장소의 최신 데이터를 다시 읽어옵니다.
-  const latestTips = readStorage(TIPS_KEY, []);
-  if(Array.isArray(latestTips)) tips = latestTips;
-
-  const tip = tips.find(item => String(item.id) === String(id));
-
-  if(!tip) {
-    renderTipList();
-    alert("팁을 불러오지 못했어요. 목록을 새로 확인해 주세요.");
-    return;
-  }
-
-  selectedTipId = id;
-
-  document.getElementById("tipTitle").value =
-    tip.title || "";
-
-  renderTipBody(tip.body || "");
-
-  selectedTipColor = "#665744";
-  setTipColorButtonState(selectedTipColor);
-
-  document.getElementById("tipHint").textContent =
-    "저장된 팁";
-
-  setTipEditMode(false);
-
-  renderTipList();
-  showTipModal(false);
-}
-
-/* 새 팁 */
-
-document.getElementById("newTipBtn")
-  .addEventListener("click",() => {
-
-    selectedTipId = null;
-
-    document.getElementById("tipTitle").value = "";
-
-    renderTipBody("");
-
-    selectedTipColor = "#665744";
-    setTipColorButtonState(selectedTipColor);
-
-    document.getElementById("tipHint").textContent =
-      "새로운 팁 작성 중";
-
-    setTipEditMode(true);
-
-    showTipModal(true);
-  });
-
-document.getElementById("closeTipBtn")
-  .addEventListener("click",closeTipModal);
-
-document.getElementById("tipModal")
-  .addEventListener("keydown",e => {
-    if(e.key === "Escape") closeTipModal();
-  });
-
-document.getElementById("tipModal")
-  .addEventListener("click",e => {
-    if(e.target.id === "tipModal") closeTipModal();
-  });
-
-/* 팁 수정 및 저장 */
-
-document.getElementById("saveTipBtn")
-  .addEventListener("click",() => {
-
-    // 읽기 모드에서는 편집 모드로 전환합니다.
-    if(!isTipEditing) {
-      setTipEditMode(true);
-      document.getElementById("tipHint").textContent = "수정 중";
-      document.getElementById("tipModalTitle").textContent = "팁 수정";
-      return;
-    }
-
-    const title = document.getElementById("tipTitle").value.trim();
-    const bodyText = getTipBodyText();
-    const body = getTipBodyValue();
-
-    if(!title && !bodyText.trim()) {
+  if (!title && !plainText) {
+    if (requireNonEmpty) {
       alert("제목이나 내용을 입력해 주세요.");
-      return;
+      return false;
     }
-
-    try {
-      // 화면에 남아 있는 오래된 배열이 아니라 저장소의 최신 목록을 기준으로 수정합니다.
-      const latestTips = readStorage(TIPS_KEY, []);
-      const workingTips = Array.isArray(latestTips) ? latestTips : [];
-      const now = new Date().toISOString();
-      const finalTitle = title || "제목 없음";
-
-      if(selectedTipId !== null && selectedTipId !== undefined) {
-        const tipIndex = workingTips.findIndex(
-          item => String(item.id) === String(selectedTipId)
-        );
-
-        if(tipIndex === -1) {
-          throw new Error("수정할 팁을 저장 목록에서 찾을 수 없습니다.");
-        }
-
-        workingTips[tipIndex] = {
-          ...workingTips[tipIndex],
-          title: finalTitle,
-          body: body,
-          updatedAt: now
-        };
-      } else {
-        const newTip = {
-          id: (Date.now().toString() + Math.random().toString(36).slice(2)),
-          title: finalTitle,
-          body: body,
-          createdAt: now,
-          updatedAt: now
-        };
-        workingTips.unshift(newTip);
-        selectedTipId = newTip.id;
-      }
-
-      // 저장하고 다시 읽어 동일한 항목의 제목/내용이 맞는지 검증합니다.
-      saveTips(workingTips);
-      const verifiedTips = readStorage(TIPS_KEY, []);
-      const verifiedTip = Array.isArray(verifiedTips)
-        ? verifiedTips.find(item => String(item.id) === String(selectedTipId))
-        : null;
-
-      if(!verifiedTip || verifiedTip.title !== finalTitle || verifiedTip.body !== body) {
-        throw new Error("저장 후 데이터 검증에 실패했습니다.");
-      }
-
-      tips = verifiedTips;
-      renderTipList();
-
-      // 저장 성공 후 팁 메모장을 자동으로 닫습니다.
-      closeTipModal();
-
-    } catch(error) {
-      console.error("팁 저장 오류:", error);
-      alert("팁 저장에 실패했어요. 수정 내용은 아직 닫지 않았으니 다시 시도해 주세요.\n브라우저 저장 공간이나 사이트 데이터 설정을 확인해 주세요.");
-    }
-  });
-
-/* 백업하기 */
-
-function downloadBackup(data,suffix) {
-
-  const backupData = {
-    app: "MyDiary",
-    version: 2,
-    backupDate: new Date().toISOString(),
-    records: data,
-    tips: tips
-  };
-
-  const json = JSON.stringify(backupData,null,2);
-
-  const blob = new Blob(
-    [json],
-    {type:"application/json;charset=utf-8"}
-  );
-
-  const url = URL.createObjectURL(blob);
-
-  const link = document.createElement("a");
-
-  const date = new Date();
-
-  const dateText =
-    date.getFullYear() +
-    String(date.getMonth()+1).padStart(2,"0") +
-    String(date.getDate()).padStart(2,"0");
-
-  link.href = url;
-  link.download = `나의다이어리_${dateText}${suffix}.json`;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(() => URL.revokeObjectURL(url),1000);
-}
-
-document.getElementById("backupBtn")
-  .addEventListener("click",() => {
-
-    settingsMenu.classList.remove("show");
-
-    try {
-      save();
-      saveTips();
-
-      downloadBackup(records,"_백업");
-
-      alert("다이어리와 팁을 모두 백업했어요!\n안전한 곳에 보관해 주세요.");
-
-    } catch(error) {
-      alert("백업에 실패했어요.\n저장 공간을 확인해 주세요.");
-    }
-  });
-
-/* 복원하기 */
-
-const restoreFile = document.getElementById("restoreFile");
-
-document.getElementById("restoreBtn")
-  .addEventListener("click",() => {
-
-    settingsMenu.classList.remove("show");
-    restoreFile.value = "";
-    restoreFile.click();
-  });
-
-function isValidBackup(data) {
-
-  if(!data || typeof data !== "object") return false;
-  if(data.app !== "MyDiary") return false;
-  if(!data.records || typeof data.records !== "object") return false;
-  if(Array.isArray(data.records)) return false;
-
-  for(const [date,record] of Object.entries(data.records)) {
-
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-
-    if(!record || typeof record !== "object") return false;
-    if(Array.isArray(record)) return false;
-
-    if(record.weight !== undefined &&
-       typeof record.weight !== "string" &&
-       typeof record.weight !== "number") return false;
-
-    if(record.memo !== undefined &&
-       !Array.isArray(record.memo)) return false;
-
-    if(record.memo &&
-       !record.memo.every(v => typeof v === "string")) return false;
+    return true;
   }
 
-  if(data.tips !== undefined) {
-
-    if(!Array.isArray(data.tips)) return false;
-
-    if(!data.tips.every(tip =>
-      tip &&
-      typeof tip === "object" &&
-      typeof tip.id === "string" &&
-      typeof tip.title === "string" &&
-      typeof tip.body === "string"
-    )) return false;
+  if (selectedTipId) {
+    const idx = tips.findIndex(t => t.id === selectedTipId);
+    if (idx !== -1) {
+      tips[idx] = { ...tips[idx], title, body, color: selectedTipColor, updatedAt: Date.now() };
+    }
+  } else {
+    const newId = String(Date.now());
+    tips.unshift({
+      id: newId,
+      title,
+      body,
+      color: selectedTipColor,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    selectedTipId = newId;
   }
 
+  saveTips();
+  renderTipList();
   return true;
 }
 
-restoreFile.addEventListener("change",async e => {
+function openTip(tipId = null) {
+  selectedTipId = tipId;
+  const existing = tips.find(t => t.id === tipId);
 
-  const file = e.target.files[0];
+  document.getElementById("tipModalTitle").textContent = existing ? "팁" : "새 팁 작성";
+  tipTitleInput.value = existing ? existing.title : "";
+  renderTipBody(existing ? existing.body : "");
+  selectedTipColor = existing?.color || "#665744";
+  setTipColorButtonState(selectedTipColor);
+  deleteTipBtn.classList.toggle("hidden", !existing);
 
-  if(!file) return;
-
-  try {
-
-    const text = await file.text();
-    const backupData = JSON.parse(text);
-
-    if(!isValidBackup(backupData)) {
-      alert("올바른 다이어리 백업 파일이 아닙니다.");
-      return;
-    }
-
-    const merge = confirm(
-      "복원 방식을 선택해 주세요.\n\n" +
-      "확인 : 기존 기록과 합치기\n" +
-      "취소 : 기존 기록을 모두 교체하기\n\n" +
-      "합치기에서는 백업 파일의 날짜 및 팁 기록이 우선 적용됩니다."
-    );
-
-    if(!merge) {
-
-      const replaceConfirmed = confirm(
-        "정말 전체 교체할까요?\n\n" +
-        "현재 다이어리와 팁 기록이 백업 파일의 기록으로 바뀝니다.\n" +
-        "복원 직전에 현재 기록은 자동 백업됩니다."
-      );
-
-      if(!replaceConfirmed) return;
-    }
-
-    downloadBackup(records,"_복원전자동백업");
-
-    let newRecords;
-    let newTips;
-
-    if(merge) {
-
-      newRecords = {
-        ...records,
-        ...backupData.records
-      };
-
-      const currentTips = [...tips];
-      const backupTips = backupData.tips || [];
-
-      const tipMap = new Map();
-
-      currentTips.forEach(tip => {
-        tipMap.set(tip.id,tip);
-      });
-
-      backupTips.forEach(tip => {
-        tipMap.set(tip.id,tip);
-      });
-
-      newTips = Array.from(tipMap.values());
-
-    } else {
-
-      newRecords = backupData.records;
-      newTips = backupData.tips || [];
-    }
-
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(newRecords)
-    );
-
-    localStorage.setItem(
-      TIPS_KEY,
-      JSON.stringify(newTips)
-    );
-
-    Object.keys(records).forEach(date => {
-      delete records[date];
-    });
-
-    Object.assign(records,newRecords);
-
-    tips = newTips;
-    selectedTipId = null;
-
-    renderCalendar();
-    renderNotebook();
-    renderTipList();
-    showTab("calendar");
-
-    alert(
-      merge
-        ? "기존 기록과 백업 기록을 합쳤어요!"
-        : "백업 기록으로 복원이 완료됐어요!"
-    );
-
-  } catch(error) {
-
-    alert(
-      "복원에 실패했어요.\n" +
-      "파일이 손상되었거나 올바른 백업 파일이 아닙니다."
-    );
-
+  if (existing) {
+    setTipReadOnlyMode();
+  } else {
+    enterTipEditMode("title");
   }
 
-});
-
-/* 모든 데이터 지우기 */
-
-document.getElementById("clearBtn")
-  .addEventListener("click",() => {
-
-    settingsMenu.classList.remove("show");
-
-    const confirmed = confirm(
-      "정말 모든 데이터를 지울까요?\n\n" +
-      "날짜별 체중, 메모, 팁이 모두 삭제됩니다.\n" +
-      "삭제한 데이터는 복구할 수 없습니다."
-    );
-
-    if(!confirmed) return;
-
-    const finalConfirmed = confirm(
-      "마지막 확인입니다.\n\n" +
-      "모든 데이터를 완전히 삭제할까요?"
-    );
-
-    if(!finalConfirmed) return;
-
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(TIPS_KEY);
-
-    Object.keys(records).forEach(date => {
-      delete records[date];
-    });
-
-    tips = [];
-    selectedTipId = null;
-
-    selectedDate = new Date(today);
-
-    currentMonth = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      1
-    );
-
-    renderCalendar();
-    renderNotebook();
-    renderTipList();
-    showTab("calendar");
-
-    alert("모든 데이터를 삭제했어요.");
-  });
-
-/* 좌우 스와이프 + 책장 넘김 효과 */
-
-let touchStartX = 0;
-let isPageTurning = false;
-
-function turnPage(direction) {
-
-  if(isPageTurning) return;
-
-  isPageTurning = true;
-
-  const paper = document.getElementById("paper");
-
-  const oldPage = paper.cloneNode(true);
-
-  oldPage.removeAttribute("id");
-
-  oldPage.querySelectorAll("[id]").forEach(el => {
-    el.removeAttribute("id");
-  });
-
-  oldPage.setAttribute("aria-hidden","true");
-
-  oldPage.querySelectorAll("[contenteditable]").forEach(el => {
-    el.removeAttribute("contenteditable");
-  });
-
-  oldPage.classList.add("page-turn-overlay");
-
-  selectedDate.setDate(
-    selectedDate.getDate() +
-    (direction === "next" ? 1 : -1)
-  );
-
-  currentMonth = new Date(
-    selectedDate.getFullYear(),
-    selectedDate.getMonth(),
-    1
-  );
-
-  renderNotebook();
-  renderCalendar();
-
-  oldPage.classList.add(
-    direction === "next" ? "turn-next" : "turn-prev"
-  );
-
-  paper.appendChild(oldPage);
-
-  oldPage.addEventListener("animationend",() => {
-    oldPage.remove();
-    isPageTurning = false;
-  },{once:true});
+  tipModal.classList.add("show");
+  history.pushState({ modal: "tip", tipId }, "");
+  tipModalOpenedViaHistory = true;
 }
 
-document.getElementById("paper")
-  .addEventListener("touchstart",e => {
+function closeTipModal(autoSave = true, fromPopState = false) {
+  if (!tipModal.classList.contains("show")) return;
+  if (autoSave) {
+    persistCurrentTip(false);
+  }
+  tipModal.classList.remove("show");
+  setTipReadOnlyMode();
 
-    if(isPageTurning) return;
+  if (!fromPopState && tipModalOpenedViaHistory) {
+    tipModalOpenedViaHistory = false;
+    history.back();
+  } else {
+    tipModalOpenedViaHistory = false;
+  }
+}
 
-    touchStartX = e.changedTouches[0].screenX;
+tipTitleInput.addEventListener("click", () => {
+  if (!tipEditor.classList.contains("editing")) {
+    enterTipEditMode("title");
+  }
+});
 
-  },{passive:true});
+tipBodyEl.addEventListener("click", () => {
+  if (!tipEditor.classList.contains("editing")) {
+    enterTipEditMode("body");
+  }
+});
 
-document.getElementById("paper")
-  .addEventListener("touchend",e => {
+document.getElementById("newTipBtn").addEventListener("click", () => openTip(null));
+document.getElementById("closeTipBtn").addEventListener("click", () => closeTipModal(true, false));
 
-    if(isPageTurning) return;
+tipModal.addEventListener("click", e => {
+  if (e.target === tipModal) closeTipModal(true, false);
+});
 
-    const diff =
-      e.changedTouches[0].screenX - touchStartX;
+document.getElementById("saveTipBtn").addEventListener("click", () => {
+  if (!persistCurrentTip(true)) return;
+  closeTipModal(false, false);
+});
 
-    if(window.getSelection().toString().length > 0) return;
+deleteTipBtn.addEventListener("click", () => {
+  if (!selectedTipId) return;
+  if (!confirm("정말 삭제하시겠습니까?")) return;
+  tips = tips.filter(t => t.id !== selectedTipId);
+  selectedTipId = null;
+  saveTips();
+  renderTipList();
+  closeTipModal(false, false);
+});
 
-    if(Math.abs(diff) > 70) {
-      turnPage(diff < 0 ? "next" : "prev");
-    }
+/* 뒤로가기 / 페이지 이탈 시 자동 저장 */
 
-  },{passive:true});
+window.addEventListener("popstate", () => {
+  if (tipModal.classList.contains("show")) {
+    closeTipModal(true, true);
+    return;
+  }
 
-/* 최초 실행 */
+  if (activeTab === "notebook") {
+    flushNotebookDraft();
+    renderCalendar();
+    showTab("calendar", false);
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  if (activeTab === "notebook") flushNotebookDraft();
+  if (tipModal.classList.contains("show")) persistCurrentTip(false);
+});
+
+/* 초기 렌더링 */
 
 renderCalendar();
 renderNotebook();
 renderTipList();
-
 </script>
-
-<script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js');
-  });
-}
-</script>
-
-
-
-<script>
-/* 모바일 가상 키보드 대응: 보이는 화면 높이에 맞춰 팁 창과 본문 스크롤 영역을 조절합니다. */
-(function setupTipKeyboardScroll() {
-  const modal = document.getElementById("tipModal");
-  const dialog = modal?.querySelector(".tip-dialog");
-  const body = document.getElementById("tipBody");
-  const title = document.getElementById("tipTitle");
-  if(!modal || !dialog || !body || !title) return;
-
-  const viewport = window.visualViewport;
-
-  function updateVisibleArea() {
-    if(!modal.classList.contains("show")) return;
-
-    const visibleHeight = viewport ? viewport.height : window.innerHeight;
-    const visibleTop = viewport ? viewport.offsetTop : 0;
-    modal.style.top = visibleTop + "px";
-    modal.style.left = "0";
-    modal.style.right = "0";
-    modal.style.bottom = "auto";
-    modal.style.height = visibleHeight + "px";
-    modal.style.setProperty("--tip-visible-height", visibleHeight + "px");
-
-    const keyboardLikelyOpen = visibleHeight < window.innerHeight - 120;
-    modal.classList.toggle("keyboard-open", keyboardLikelyOpen);
-  }
-
-  function focusBodyAndKeepCaretVisible() {
-    updateVisibleArea();
-    requestAnimationFrame(() => {
-      updateVisibleArea();
-      const selection = window.getSelection();
-      if(selection && selection.rangeCount) {
-        const range = selection.getRangeAt(0);
-        const caret = range.getBoundingClientRect();
-        const area = body.getBoundingClientRect();
-        if(caret.bottom > area.bottom) body.scrollTop += caret.bottom - area.bottom + 24;
-        if(caret.top < area.top) body.scrollTop -= area.top - caret.top + 24;
-      }
-    });
-  }
-
-  body.addEventListener("focus", focusBodyAndKeepCaretVisible);
-  title.addEventListener("focus", updateVisibleArea);
-  if(viewport) {
-    viewport.addEventListener("resize", updateVisibleArea);
-    viewport.addEventListener("scroll", updateVisibleArea);
-  }
-  window.addEventListener("resize", updateVisibleArea);
-
-  // 본문에 입력할 때 커서가 자판기 아래로 가려지지 않도록 본문 영역을 조정합니다.
-  body.addEventListener("input", () => {
-    requestAnimationFrame(() => {
-      const selection = window.getSelection();
-      if(!selection || !selection.rangeCount) return;
-      const caret = selection.getRangeAt(0).getBoundingClientRect();
-      const area = body.getBoundingClientRect();
-      if(caret.bottom > area.bottom) body.scrollTop += caret.bottom - area.bottom + 18;
-    });
-  });
-
-  // 모달이 열릴 때마다 현재 화면 높이를 반영합니다.
-  const observer = new MutationObserver(updateVisibleArea);
-  observer.observe(modal, {attributes:true, attributeFilter:["class"]});
-})();
-</script>
-
 </body>
 </html>
