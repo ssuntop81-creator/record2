@@ -402,7 +402,7 @@ main {
   border: none;
   outline: none;
   background: transparent;
-  padding: 10px 3px 72px;
+  padding: 10px 3px 16px;
   font-size: 15px;
   line-height: 1.8;
   color: #665744;
@@ -1109,6 +1109,30 @@ noteBodyEl.addEventListener("click", () => {
     enterEditMode(false);
     noteBodyEl.focus();
   }
+});
+
+noteBodyEl.addEventListener("keydown", e => {
+  if (noteBodyEl.contentEditable !== "true") return;
+  if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+
+  e.preventDefault();
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return;
+
+  const range = sel.getRangeAt(0);
+  range.deleteContents();
+
+  const br = document.createElement("br");
+  range.insertNode(br);
+
+  const afterRange = document.createRange();
+  afterRange.setStartAfter(br);
+  afterRange.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(afterRange);
+  savedRange = afterRange.cloneRange();
+
+  noteBodyEl.scrollTop = noteBodyEl.scrollHeight;
 });
 
 noteBodyEl.addEventListener("focus", () => {
