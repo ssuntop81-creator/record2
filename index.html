@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual">
 <meta name="theme-color" content="#F7F3E9">
 <link rel="manifest" href="./manifest.json">
 <title>r메모</title>
@@ -224,15 +224,18 @@ main {
   border-radius: 8px;
 }
 
-/* 메모 모달 */
+/* 메모 모달: visualViewport 대응 + 상단 고정 + 본문만 스크롤 */
 
 .note-modal {
   display: none;
   position: fixed;
-  inset: 0;
+  left: 0;
+  top: var(--vv-top, 0px);
+  width: 100%;
+  height: var(--vvh, 100dvh);
   z-index: 100;
   background: #3D332B66;
-  padding: 20px;
+  padding: 12px;
   align-items: center;
   justify-content: center;
 }
@@ -241,27 +244,44 @@ main {
   display: flex;
 }
 
+.note-modal.keyboard-open {
+  padding: 6px;
+  align-items: stretch;
+}
+
 .note-dialog {
   width: 100%;
   max-width: 600px;
   height: min(90vh, 850px);
-  max-height: 90vh;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: #FFFCF5;
   border: 1px solid #E6DAC8;
   border-radius: 14px;
-  padding: 20px;
+  padding: 16px 18px;
   box-shadow: 0 12px 35px #33271940;
+}
+
+.note-modal.keyboard-open .note-dialog {
+  height: 100%;
+  max-width: none;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.note-sticky-header {
+  flex-shrink: 0;
+  background: #FFFCF5;
+  z-index: 2;
 }
 
 .note-modal-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
-  flex-shrink: 0;
+  margin-bottom: 10px;
 }
 
 .note-modal-heading strong {
@@ -279,7 +299,6 @@ main {
 }
 
 .note-editor {
-  padding-top: 5px;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -291,8 +310,7 @@ main {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin-bottom: 13px;
-  flex-shrink: 0;
+  margin-bottom: 8px;
 }
 
 .note-title-input {
@@ -301,7 +319,7 @@ main {
   border: none;
   border-bottom: 1px solid #DCCDB8;
   background: transparent;
-  padding: 10px 3px;
+  padding: 8px 3px;
   font-size: 17px;
   font-weight: bold;
   outline: none;
@@ -335,9 +353,9 @@ main {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 12px 3px 10px;
+  padding: 10px 3px;
   border-top: 1px solid #E8DDCC;
-  flex-shrink: 0;
+  border-bottom: 1px solid #E8DDCC;
   background: #FFFCF5;
 }
 
@@ -361,20 +379,22 @@ main {
   outline-offset: 3px;
 }
 
+/* 오직 본문 영역만 스크롤 */
 .note-body {
   width: 100%;
-  flex: 1;
-  min-height: 200px;
+  flex: 1 1 auto;
+  min-height: 0;
   border: none;
   outline: none;
   background: transparent;
-  padding: 10px 3px;
+  padding: 12px 4px 56px;
   font-size: 15px;
   line-height: 1.8;
   color: #665744;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
 
@@ -395,7 +415,13 @@ main {
   align-items: center;
   gap: 10px;
   padding-top: 8px;
+  border-top: 1px solid #EEE5D8;
+  background: #FFFCF5;
   flex-shrink: 0;
+}
+
+.note-modal.keyboard-open .note-editor-hint {
+  display: none;
 }
 
 .note-editor-hint {
@@ -409,7 +435,7 @@ main {
   border-radius: 18px;
   background: #FFF4F2;
   color: #C05A50;
-  padding: 8px 15px;
+  padding: 7px 14px;
   font-size: 12px;
 }
 
@@ -434,537 +460,4 @@ main {
     <div class="settings-menu" id="settingsMenu">
       <button id="backupBtn">↓ 백업하기</button>
       <button id="restoreBtn">↑ 복원하기</button>
-      <button id="clearBtn" class="danger">모든 메모 지우기</button>
-    </div>
-
-    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
-  </div>
-</header>
-
-<main>
-  <section class="notes-panel">
-    <div class="notes-heading">
-      <h2>목록</h2>
-      <button class="new-note-btn" id="newNoteBtn">＋ 새 메모</button>
-    </div>
-
-    <div class="note-list" id="noteList"></div>
-  </section>
-</main>
-
-<div class="note-modal" id="noteModal">
-  <div class="note-dialog" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
-    <div class="note-modal-heading">
-      <strong id="noteModalTitle">새 메모 작성</strong>
-      <button class="note-close-btn" id="closeNoteBtn" aria-label="닫기">×</button>
-    </div>
-
-    <div class="note-editor" id="noteEditor">
-      <div class="note-title-row">
-        <input class="note-title-input" id="noteTitle" type="text" placeholder="제목을 입력하세요" readonly>
-        <button type="button" class="note-save-btn" id="saveNoteBtn">저장</button>
-      </div>
-
-      <div class="note-color-toolbar" id="noteColorToolbar">
-        <span>글씨 색상</span>
-        <button type="button" class="note-color-btn selected-color" data-color="#665744" style="background:#665744" aria-label="기본 색상"></button>
-        <button type="button" class="note-color-btn" data-color="#D9534F" style="background:#D9534F" aria-label="빨강"></button>
-        <button type="button" class="note-color-btn" data-color="#3478C8" style="background:#3478C8" aria-label="파랑"></button>
-      </div>
-
-      <div class="note-body" id="noteBody" contenteditable="false" role="textbox" aria-multiline="true" data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
-
-      <div class="note-footer-row">
-        <div class="note-editor-hint" id="noteHint">제목이나 본문을 누르면 수정 모드로 전환돼요.</div>
-        <button type="button" class="note-delete-btn hidden" id="deleteNoteBtn">삭제</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script>
-const NOTES_KEY = "myDiaryTips";
-const NOTE_HTML_PREFIX = "__DIARY_TIP_HTML__";
-const allowedColors = ["#665744", "#D9534F", "#3478C8"];
-const colorMap = {
-  "#665744": "rgb(102, 87, 68)",
-  "#D9534F": "rgb(217, 83, 79)",
-  "#3478C8": "rgb(52, 120, 200)"
-};
-
-function readNotes() {
-  try {
-    const raw = localStorage.getItem(NOTES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-let notes = readNotes();
-let selectedNoteId = null;
-let selectedNoteColor = "#665744";
-
-function saveNotes() {
-  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
-}
-
-function formatDateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-/* 색상 정제 & 렌더링 */
-
-function normalizeColor(color) {
-  if (!color) return null;
-  const value = color.replace(/\s/g, "").toLowerCase();
-  for (const hex of allowedColors) {
-    if (value === hex.toLowerCase()) return hex;
-    if (value === colorMap[hex].replace(/\s/g, "").toLowerCase()) return hex;
-  }
-  return null;
-}
-
-function sanitizeColorFragment(html) {
-  const template = document.createElement("template");
-  template.innerHTML = html;
-
-  template.content.querySelectorAll("*").forEach(el => {
-    if (el.tagName !== "SPAN") {
-      if (el.tagName === "BR") return;
-      el.replaceWith(document.createTextNode(el.textContent || ""));
-      return;
-    }
-
-    const color = normalizeColor(el.style.color);
-    if (color) {
-      el.setAttribute("style", `color:${color}`);
-    } else {
-      el.removeAttribute("style");
-    }
-
-    [...el.attributes].forEach(attr => {
-      if (attr.name !== "style") el.removeAttribute(attr.name);
-    });
-  });
-
-  return template.content;
-}
-
-function getNotePreview(note) {
-  if (typeof note.body === "string" && note.body.startsWith(NOTE_HTML_PREFIX)) {
-    const temp = document.createElement("div");
-    temp.innerHTML = note.body.slice(NOTE_HTML_PREFIX.length);
-    return temp.textContent || "";
-  }
-  return note.body || "";
-}
-
-function renderNoteBody(value) {
-  const area = document.getElementById("noteBody");
-  area.innerHTML = "";
-  if (typeof value === "string" && value.startsWith(NOTE_HTML_PREFIX)) {
-    area.appendChild(sanitizeColorFragment(value.slice(NOTE_HTML_PREFIX.length)));
-  } else {
-    area.textContent = value || "";
-  }
-}
-
-function getNoteBodyValue() {
-  return NOTE_HTML_PREFIX + document.getElementById("noteBody").innerHTML;
-}
-
-/* 설정 메뉴 & 백업/복원/초기화 */
-
-const settingsBtn = document.getElementById("settingsBtn");
-const settingsMenu = document.getElementById("settingsMenu");
-
-settingsBtn.addEventListener("click", e => {
-  e.stopPropagation();
-  settingsMenu.classList.toggle("show");
-});
-
-settingsMenu.addEventListener("click", e => e.stopPropagation());
-document.addEventListener("click", () => settingsMenu.classList.remove("show"));
-
-document.getElementById("backupBtn").addEventListener("click", () => {
-  const payload = {
-    version: 2,
-    exportedAt: new Date().toISOString(),
-    tips: notes
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `r-메모-백업-${formatDateKey()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  settingsMenu.classList.remove("show");
-});
-
-const restoreFile = document.getElementById("restoreFile");
-document.getElementById("restoreBtn").addEventListener("click", () => {
-  restoreFile.value = "";
-  restoreFile.click();
-});
-
-restoreFile.addEventListener("change", async e => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    const imported = Array.isArray(data?.tips) ? data.tips : Array.isArray(data) ? data : null;
-    if (!imported) {
-      alert("복원할 메모 데이터가 없는 JSON 파일입니다.");
-      return;
-    }
-    notes = imported;
-    selectedNoteId = null;
-    saveNotes();
-    renderNoteList();
-    alert("복원이 완료되었습니다.");
-  } catch {
-    alert("올바른 백업 JSON 파일이 아닙니다.");
-  }
-  settingsMenu.classList.remove("show");
-});
-
-document.getElementById("clearBtn").addEventListener("click", () => {
-  if (!confirm("모든 메모를 삭제할까요?")) return;
-  notes = [];
-  selectedNoteId = null;
-  saveNotes();
-  renderNoteList();
-  settingsMenu.classList.remove("show");
-});
-
-/* 메모 목록 & 2초 길게 눌러 순서 변경 */
-
-let longPressTimer = null;
-let reorderExitTimer = null;
-let reorderMode = false;
-let draggingElement = null;
-let pointerStart = null;
-let suppressClick = false;
-
-function clearLongPressTimer() {
-  if (longPressTimer) {
-    clearTimeout(longPressTimer);
-    longPressTimer = null;
-  }
-}
-
-function clearReorderExitTimer() {
-  if (reorderExitTimer) {
-    clearTimeout(reorderExitTimer);
-    reorderExitTimer = null;
-  }
-}
-
-function scheduleReorderExit() {
-  clearReorderExitTimer();
-  reorderExitTimer = setTimeout(() => {
-    reorderMode = false;
-    reorderExitTimer = null;
-    renderNoteList();
-  }, 2000);
-}
-
-function startLongPress(e, button) {
-  if (e.button !== undefined && e.button !== 0) return;
-  clearLongPressTimer();
-  const noteId = button.dataset.noteId;
-  if (!noteId) return;
-
-  pointerStart = { x: e.clientX ?? 0, y: e.clientY ?? 0 };
-  longPressTimer = setTimeout(() => {
-    reorderMode = true;
-    selectedNoteId = noteId;
-    suppressClick = true;
-    renderNoteList();
-    scheduleReorderExit();
-  }, 2000);
-}
-
-function handlePointerMove(e) {
-  if (!longPressTimer || !pointerStart) return;
-  const dx = (e.clientX ?? 0) - pointerStart.x;
-  const dy = (e.clientY ?? 0) - pointerStart.y;
-  if (Math.hypot(dx, dy) > 10) {
-    clearLongPressTimer();
-  }
-}
-
-function cancelLongPress() {
-  clearLongPressTimer();
-  pointerStart = null;
-}
-
-function reorderNotes(sourceId, targetId) {
-  if (!sourceId || !targetId || sourceId === targetId) return;
-  const fromIdx = notes.findIndex(n => n.id === sourceId);
-  const toIdx = notes.findIndex(n => n.id === targetId);
-  if (fromIdx === -1 || toIdx === -1) return;
-
-  const [moved] = notes.splice(fromIdx, 1);
-  notes.splice(toIdx, 0, moved);
-  saveNotes();
-  renderNoteList();
-  if (reorderMode) scheduleReorderExit();
-}
-
-function renderNoteList() {
-  const list = document.getElementById("noteList");
-  list.innerHTML = "";
-  list.classList.toggle("reorder-mode", reorderMode);
-
-  if (!notes.length) {
-    const empty = document.createElement("div");
-    empty.className = "note-empty";
-    empty.textContent = "아직 저장된 메모가 없어요. 우측 상단의 '＋ 새 메모'로 추가해 보세요.";
-    list.appendChild(empty);
-    return;
-  }
-
-  notes.forEach(note => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "note-item";
-    item.dataset.noteId = note.id;
-    item.draggable = reorderMode;
-    if (note.id === selectedNoteId) item.classList.add("selected");
-
-    const handle = document.createElement("span");
-    handle.className = "note-drag-handle";
-    handle.textContent = "⋮⋮";
-    handle.setAttribute("aria-hidden", "true");
-
-    const textWrap = document.createElement("span");
-    textWrap.className = "note-item-text";
-
-    const titleEl = document.createElement("span");
-    titleEl.className = "note-item-title";
-    titleEl.textContent = note.title || "제목 없음";
-
-    const previewEl = document.createElement("span");
-    previewEl.className = "note-item-preview";
-    previewEl.textContent = getNotePreview(note) || "내용 없음";
-
-    textWrap.append(titleEl, previewEl);
-    item.append(handle, textWrap);
-
-    item.addEventListener("pointerdown", e => startLongPress(e, item));
-    item.addEventListener("pointermove", handlePointerMove);
-    item.addEventListener("pointerup", cancelLongPress);
-    item.addEventListener("pointercancel", cancelLongPress);
-
-    item.addEventListener("dragstart", e => {
-      if (!reorderMode) return;
-      draggingElement = item;
-      item.classList.add("dragging");
-      clearReorderExitTimer();
-      e.dataTransfer?.setData("text/plain", note.id);
-    });
-
-    item.addEventListener("dragover", e => {
-      if (!reorderMode || !draggingElement || draggingElement === item) return;
-      e.preventDefault();
-      list.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
-      item.classList.add("drag-over");
-    });
-
-    item.addEventListener("drop", e => {
-      if (!reorderMode || !draggingElement || draggingElement === item) return;
-      e.preventDefault();
-      reorderNotes(draggingElement.dataset.noteId, item.dataset.noteId);
-    });
-
-    item.addEventListener("dragend", () => {
-      list.querySelectorAll(".dragging, .drag-over").forEach(el => {
-        el.classList.remove("dragging", "drag-over");
-      });
-      draggingElement = null;
-      if (reorderMode) scheduleReorderExit();
-    });
-
-    item.addEventListener("click", () => {
-      if (suppressClick) {
-        suppressClick = false;
-        return;
-      }
-      if (reorderMode) {
-        scheduleReorderExit();
-        return;
-      }
-      openNoteModal(note.id);
-    });
-
-    list.appendChild(item);
-  });
-}
-
-/* 메모 모달 & 색상 */
-
-const noteModal = document.getElementById("noteModal");
-const noteEditor = document.getElementById("noteEditor");
-const noteTitleInput = document.getElementById("noteTitle");
-const noteBodyEl = document.getElementById("noteBody");
-const noteModalTitle = document.getElementById("noteModalTitle");
-const deleteNoteBtn = document.getElementById("deleteNoteBtn");
-const noteHint = document.getElementById("noteHint");
-
-function setColorButtonState(color) {
-  document.querySelectorAll(".note-color-btn").forEach(button => {
-    button.classList.toggle("selected-color", button.dataset.color === color);
-  });
-}
-
-function enterEditMode(focusTitle = false) {
-  noteEditor.classList.add("editing");
-  noteTitleInput.readOnly = false;
-  noteBodyEl.contentEditable = "true";
-  noteHint.textContent = "저장 버튼을 누르면 목록에 반영돼요.";
-  if (focusTitle) noteTitleInput.focus();
-}
-
-function exitEditMode() {
-  noteEditor.classList.remove("editing");
-  noteTitleInput.readOnly = true;
-  noteBodyEl.contentEditable = "false";
-  noteHint.textContent = "제목이나 본문을 누르면 수정 모드로 전환돼요.";
-}
-
-function openNoteModal(noteId = null) {
-  clearLongPressTimer();
-  clearReorderExitTimer();
-  reorderMode = false;
-  renderNoteList();
-
-  selectedNoteId = noteId;
-  const existing = noteId ? notes.find(n => n.id === noteId) : null;
-
-  if (existing) {
-    noteModalTitle.textContent = "메모 보기";
-    noteTitleInput.value = existing.title || "";
-    selectedNoteColor = allowedColors.includes(existing.color) ? existing.color : "#665744";
-    setColorButtonState(selectedNoteColor);
-    renderNoteBody(existing.body || "");
-    deleteNoteBtn.classList.remove("hidden");
-    exitEditMode();
-  } else {
-    noteModalTitle.textContent = "새 메모 작성";
-    noteTitleInput.value = "";
-    selectedNoteColor = "#665744";
-    setColorButtonState(selectedNoteColor);
-    renderNoteBody("");
-    deleteNoteBtn.classList.add("hidden");
-    enterEditMode(true);
-  }
-
-  noteModal.classList.add("show");
-  history.pushState({ modal: "note", id: noteId }, "");
-}
-
-function closeNoteModal(fromPopstate = false) {
-  noteModal.classList.remove("show");
-  exitEditMode();
-  if (!fromPopstate && history.state?.modal === "note") {
-    history.back();
-  }
-}
-
-document.querySelectorAll(".note-color-btn").forEach(button => {
-  button.addEventListener("mousedown", e => e.preventDefault());
-  button.addEventListener("click", () => {
-    const color = button.dataset.color;
-    selectedNoteColor = color;
-    setColorButtonState(color);
-    enterEditMode(false);
-
-    noteBodyEl.focus();
-    document.execCommand("styleWithCSS", false, true);
-    document.execCommand("foreColor", false, color);
-  });
-});
-
-document.getElementById("newNoteBtn").addEventListener("click", () => openNoteModal(null));
-document.getElementById("closeNoteBtn").addEventListener("click", () => closeNoteModal(false));
-
-noteModal.addEventListener("click", e => {
-  if (e.target === noteModal) closeNoteModal(false);
-});
-
-noteTitleInput.addEventListener("click", () => {
-  if (noteTitleInput.readOnly) enterEditMode(false);
-});
-
-noteBodyEl.addEventListener("click", () => {
-  if (noteBodyEl.contentEditable !== "true") {
-    enterEditMode(false);
-    noteBodyEl.focus();
-  }
-});
-
-document.getElementById("saveNoteBtn").addEventListener("click", () => {
-  const title = noteTitleInput.value.trim();
-  const body = getNoteBodyValue();
-  const plainText = getNotePreview({ body }).trim();
-
-  if (!title && !plainText) {
-    alert("제목이나 내용을 입력해 주세요.");
-    return;
-  }
-
-  if (selectedNoteId) {
-    const idx = notes.findIndex(n => n.id === selectedNoteId);
-    if (idx !== -1) {
-      notes[idx] = {
-        ...notes[idx],
-        title: title || "제목 없음",
-        body,
-        color: selectedNoteColor,
-        updatedAt: new Date().toISOString()
-      };
-    }
-  } else {
-    const newNote = {
-      id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      title: title || "제목 없음",
-      body,
-      color: selectedNoteColor,
-      createdAt: new Date().toISOString()
-    };
-    notes.unshift(newNote);
-    selectedNoteId = newNote.id;
-  }
-
-  saveNotes();
-  renderNoteList();
-  closeNoteModal(false);
-});
-
-deleteNoteBtn.addEventListener("click", () => {
-  if (!selectedNoteId) return;
-  if (!confirm("이 메모를 삭제할까요?")) return;
-  notes = notes.filter(n => n.id !== selectedNoteId);
-  selectedNoteId = null;
-  saveNotes();
-  renderNoteList();
-  closeNoteModal(false);
-});
-
-window.addEventListener("popstate", () => {
-  if (noteModal.classList.contains("show")) {
-    closeNoteModal(true);
-  }
-});
-
-renderNoteList();
-</script>
-</body>
-</html>
+      <button id="clearBtn" class="danger">모든 메모 지우기</
