@@ -763,20 +763,17 @@ function applyColorToSelection(color) {
   const range = sel.getRangeAt(0);
   if (range.collapsed) return;
 
-  // 선택된 범위 안의 기존 span 색상 제거 후 새 span으로 감싸기
   const extracted = range.extractContents();
   const wrapper = document.createElement("span");
   wrapper.setAttribute("style", `color:${color}`);
   wrapper.appendChild(extracted);
 
-  // 중첩 span 정리
   wrapper.querySelectorAll("span").forEach(span => {
     span.replaceWith(...span.childNodes);
   });
 
   range.insertNode(wrapper);
 
-  // 변경된 영역을 다시 선택 상태로 유지
   const nextRange = document.createRange();
   nextRange.selectNodeContents(wrapper);
   sel.removeAllRanges();
@@ -1155,7 +1152,15 @@ document.getElementById("saveNoteBtn").addEventListener("click", () => {
 
   saveNotes();
   renderNoteList();
-  closeNoteModal(false);
+  renderNoteBody(body);
+  noteModalTitle.textContent = "메모 보기";
+  deleteNoteBtn.classList.remove("hidden");
+  savedRange = null;
+  window.getSelection()?.removeAllRanges();
+  noteBodyEl.blur();
+  noteTitleInput.blur();
+  exitEditMode();
+  noteHint.textContent = "저장되었어요. 제목이나 본문을 누르면 다시 수정할 수 있어요.";
 });
 
 deleteNoteBtn.addEventListener("click", () => {
