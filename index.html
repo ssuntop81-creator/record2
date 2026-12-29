@@ -399,11 +399,10 @@ main {
   width: 100%;
   flex: 1;
   min-height: 90px;
-  resize: none;
   border: none;
   outline: none;
   background: transparent;
-  padding: 10px 3px 48px;
+  padding: 10px 3px 72px;
   font-size: 15px;
   line-height: 1.8;
   color: #665744;
@@ -414,8 +413,15 @@ main {
   overscroll-behavior: contain;
 }
 
-.note-body::placeholder {
+.note-body:empty::before {
+  content: attr(data-placeholder);
   color: #B7A58E;
+  pointer-events: none;
+}
+
+.note-editor:not(.editing) .note-title-input,
+.note-editor:not(.editing) .note-body {
+  cursor: text;
 }
 
 .note-footer-row {
@@ -500,13 +506,13 @@ main {
       </div>
 
       <div class="note-color-toolbar" id="noteColorToolbar">
-        <span>글씨 색상</span>
+        <span>파레트</span>
         <button type="button" class="note-color-btn selected-color" data-color="#665744" style="background:#665744" aria-label="기본 색상"></button>
         <button type="button" class="note-color-btn" data-color="#D9534F" style="background:#D9534F" aria-label="빨강"></button>
         <button type="button" class="note-color-btn" data-color="#3478C8" style="background:#3478C8" aria-label="파랑"></button>
       </div>
 
-      <textarea class="note-body" id="noteBody" readonly placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></textarea>
+      <div class="note-body" id="noteBody" contenteditable="false" role="textbox" aria-multiline="true" data-placeholder="기억하고 싶은 글을 자유롭게 적어보세요."></div>
 
       <div class="note-footer-row">
         <div class="note-editor-hint" id="noteHint">제목이나 본문을 누르면 수정 모드로 전환돼요.</div>
@@ -525,6 +531,8 @@ const colorMap = {
   "#D9534F": "rgb(217, 83, 79)",
   "#3478C8": "rgb(52, 120, 200)"
 };
+
+const BLOCK_TAGS = new Set(["DIV", "P", "LI", "SECTION", "ARTICLE", "HEADER", "FOOTER", "BLOCKQUOTE", "PRE", "H1", "H2", "H3", "H4", "H5", "H6"]);
 
 function syncViewportMetrics() {
   const vv = window.visualViewport;
@@ -557,20 +565,83 @@ function normalizeColor(color) {
   return null;
 }
 
-function legacyHtmlToText(html) {
-  const temp = document.createElement("div");
-  temp.innerHTML = String(html || "");
-  temp.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
-  temp.querySelectorAll("div, p, li").forEach(el => {
-    el.before(document.createTextNode("\n"));
+function sanitizeNodeForFragment(node, doc) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return [doc.createTextNode(node.nodeValue || "")];
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return [];
+
+  const tag = node.tagName;
+  if (tag === "BR") return [doc.createElement("br")];
+
+  const color = tag === "FONT"
+    ? normalizeColor(node.getAttribute("color"))
+    : normalizeColor(node.style?.color);
+
+  const childrenOut = [];
+  node.childNodes.forEach(child => {
+    childrenOut.push(...sanitizeNodeForFragment(child, doc));
   });
-  return (temp.textContent || "").replace(/\u00a0/g, " ").replace(/^\n/, "");
+
+  if (BLOCK_TAGS.has(tag)) {
+    const out = [...childrenOut];
+    if (out.length === 0 || out[out.length - 1].tagName !== "BR") {
+      out.push(doc.createElement("br"));
+    }
+    return out;
+  }
+
+  if (tag === "SPAN" || tag === "FONT") {
+    if (color) {
+      const span = doc.createElement("span");
+      span.setAttribute("style", `color:${color}`);
+      childrenOut.forEach(c => span.appendChild(c));
+      return [span];
+    }
+    return childrenOut;
+  }
+
+  return childrenOut;
 }
 
-function bodyToText(body) {
+function sanitizeColorFragment(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  const frag = document.createDocumentFragment();
+
+  template.content.childNodes.forEach((node, idx, arr) => {
+    const converted = sanitizeNodeForFragment(node, document);
+    if (
+      idx === arr.length - 1 &&
+      BLOCK_TAGS.has(node.tagName) &&
+      converted.length > 0 &&
+      converted[converted.length - 1].tagName === "BR"
+    ) {
+      converted.pop();
+    }
+    converted.forEach(el => frag.appendChild(el));
+  });
+
+  return frag;
+}
+
+function serializeSanitizedHtml(html) {
+  const holder = document.createElement("div");
+  holder.appendChild(sanitizeColorFragment(html));
+  return holder.innerHTML;
+}
+
+function fragmentToPlainText(frag) {
+  const temp = document.createElement("div");
+  temp.appendChild(frag);
+  temp.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
+  return (temp.textContent || "").replace(/\u00a0/g, " ");
+}
+
+function bodyToPlainText(body) {
   if (typeof body !== "string") return "";
   if (body.startsWith(NOTE_HTML_PREFIX)) {
-    return legacyHtmlToText(body.slice(NOTE_HTML_PREFIX.length));
+    return fragmentToPlainText(sanitizeColorFragment(body.slice(NOTE_HTML_PREFIX.length)));
   }
   return body;
 }
@@ -582,7 +653,15 @@ function normalizeNoteRecord(raw, index = 0) {
     : `note_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 7)}`;
   const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : "제목 없음";
   const color = normalizeColor(raw.color) || "#665744";
-  const body = bodyToText(raw.body);
+
+  let body = "";
+  if (typeof raw.body === "string") {
+    if (raw.body.startsWith(NOTE_HTML_PREFIX)) {
+      body = NOTE_HTML_PREFIX + serializeSanitizedHtml(raw.body.slice(NOTE_HTML_PREFIX.length));
+    } else {
+      body = raw.body;
+    }
+  }
 
   return {
     id,
@@ -609,6 +688,7 @@ let notes = readNotes();
 let selectedNoteId = null;
 let selectedNoteColor = "#665744";
 let modalHistoryPushed = false;
+let savedRange = null;
 
 function saveNotes() {
   localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
@@ -622,8 +702,89 @@ function formatDateKey(date = new Date()) {
 }
 
 function getNotePreview(note) {
-  return bodyToText(note?.body).replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
+  return bodyToPlainText(note?.body).replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
 }
+
+function renderNoteBody(value) {
+  const area = document.getElementById("noteBody");
+  area.innerHTML = "";
+  area.style.color = "#665744";
+  if (typeof value === "string" && value.startsWith(NOTE_HTML_PREFIX)) {
+    area.appendChild(sanitizeColorFragment(value.slice(NOTE_HTML_PREFIX.length)));
+  } else {
+    const lines = String(value || "").split("\n");
+    lines.forEach((line, i) => {
+      if (i > 0) area.appendChild(document.createElement("br"));
+      area.appendChild(document.createTextNode(line));
+    });
+  }
+}
+
+function getNoteBodyValue() {
+  return NOTE_HTML_PREFIX + serializeSanitizedHtml(document.getElementById("noteBody").innerHTML);
+}
+
+/* 선택 영역 저장 & 부분 색상 적용 */
+
+const noteModal = document.getElementById("noteModal");
+const noteEditor = document.getElementById("noteEditor");
+const noteTitleInput = document.getElementById("noteTitle");
+const noteBodyEl = document.getElementById("noteBody");
+const noteModalTitle = document.getElementById("noteModalTitle");
+const deleteNoteBtn = document.getElementById("deleteNoteBtn");
+const noteHint = document.getElementById("noteHint");
+
+function captureSelectionIfInsideBody() {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+  if (noteBodyEl.contains(range.commonAncestorContainer)) {
+    savedRange = range.cloneRange();
+  }
+}
+
+function restoreSavedSelection() {
+  if (!savedRange) return false;
+  const sel = window.getSelection();
+  if (!sel) return false;
+  sel.removeAllRanges();
+  sel.addRange(savedRange);
+  return true;
+}
+
+function applyColorToSelection(color) {
+  enterEditMode(false);
+  noteBodyEl.focus();
+
+  const hasRange = restoreSavedSelection();
+  const sel = window.getSelection();
+  if (!hasRange || !sel || sel.rangeCount === 0) return;
+
+  const range = sel.getRangeAt(0);
+  if (range.collapsed) return;
+
+  // 선택된 범위 안의 기존 span 색상 제거 후 새 span으로 감싸기
+  const extracted = range.extractContents();
+  const wrapper = document.createElement("span");
+  wrapper.setAttribute("style", `color:${color}`);
+  wrapper.appendChild(extracted);
+
+  // 중첩 span 정리
+  wrapper.querySelectorAll("span").forEach(span => {
+    span.replaceWith(...span.childNodes);
+  });
+
+  range.insertNode(wrapper);
+
+  // 변경된 영역을 다시 선택 상태로 유지
+  const nextRange = document.createRange();
+  nextRange.selectNodeContents(wrapper);
+  sel.removeAllRanges();
+  sel.addRange(nextRange);
+  savedRange = nextRange.cloneRange();
+}
+
+document.addEventListener("selectionchange", captureSelectionIfInsideBody);
 
 /* 설정 메뉴 & 백업/복원/초기화 */
 
@@ -850,35 +1011,26 @@ function renderNoteList() {
   });
 }
 
-/* 메모 모달 & 색상 */
-
-const noteModal = document.getElementById("noteModal");
-const noteEditor = document.getElementById("noteEditor");
-const noteTitleInput = document.getElementById("noteTitle");
-const noteBodyEl = document.getElementById("noteBody");
-const noteModalTitle = document.getElementById("noteModalTitle");
-const deleteNoteBtn = document.getElementById("deleteNoteBtn");
-const noteHint = document.getElementById("noteHint");
+/* 메모 모달 & 파레트 */
 
 function setColorButtonState(color) {
   document.querySelectorAll(".note-color-btn").forEach(button => {
     button.classList.toggle("selected-color", button.dataset.color === color);
   });
-  noteBodyEl.style.color = color;
 }
 
 function enterEditMode(focusTitle = false) {
   noteEditor.classList.add("editing");
   noteTitleInput.readOnly = false;
-  noteBodyEl.readOnly = false;
-  noteHint.textContent = "저장 버튼을 누르면 목록에 반영돼요.";
+  noteBodyEl.contentEditable = "true";
+  noteHint.textContent = "글자를 선택한 뒤 파레트를 누르면 그 부분만 색이 바뀌어요.";
   if (focusTitle) noteTitleInput.focus();
 }
 
 function exitEditMode() {
   noteEditor.classList.remove("editing");
   noteTitleInput.readOnly = true;
-  noteBodyEl.readOnly = true;
+  noteBodyEl.contentEditable = "false";
   noteHint.textContent = "제목이나 본문을 누르면 수정 모드로 전환돼요.";
 }
 
@@ -886,6 +1038,7 @@ function openNoteModal(noteId = null) {
   if (reorderMode) exitReorderMode();
 
   selectedNoteId = noteId;
+  savedRange = null;
   const existing = noteId ? notes.find(n => n.id === noteId) : null;
 
   if (existing) {
@@ -893,7 +1046,7 @@ function openNoteModal(noteId = null) {
     noteTitleInput.value = existing.title || "";
     selectedNoteColor = normalizeColor(existing.color) || "#665744";
     setColorButtonState(selectedNoteColor);
-    noteBodyEl.value = bodyToText(existing.body || "");
+    renderNoteBody(existing.body || "");
     deleteNoteBtn.classList.remove("hidden");
     exitEditMode();
   } else {
@@ -901,7 +1054,7 @@ function openNoteModal(noteId = null) {
     noteTitleInput.value = "";
     selectedNoteColor = "#665744";
     setColorButtonState(selectedNoteColor);
-    noteBodyEl.value = "";
+    renderNoteBody("");
     deleteNoteBtn.classList.add("hidden");
     enterEditMode(true);
   }
@@ -918,6 +1071,7 @@ function openNoteModal(noteId = null) {
 function closeNoteModal(fromPopstate = false) {
   noteModal.classList.remove("show");
   document.body.classList.remove("modal-open");
+  savedRange = null;
   exitEditMode();
   if (!fromPopstate && modalHistoryPushed) {
     modalHistoryPushed = false;
@@ -930,12 +1084,15 @@ function closeNoteModal(fromPopstate = false) {
 }
 
 document.querySelectorAll(".note-color-btn").forEach(button => {
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    captureSelectionIfInsideBody();
+  });
   button.addEventListener("click", () => {
     const color = normalizeColor(button.dataset.color) || "#665744";
     selectedNoteColor = color;
     setColorButtonState(color);
-    enterEditMode(false);
-    noteBodyEl.focus();
+    applyColorToSelection(color);
   });
 });
 
@@ -951,7 +1108,7 @@ noteTitleInput.addEventListener("click", () => {
 });
 
 noteBodyEl.addEventListener("click", () => {
-  if (noteBodyEl.readOnly) {
+  if (noteBodyEl.contentEditable !== "true") {
     enterEditMode(false);
     noteBodyEl.focus();
   }
@@ -960,15 +1117,15 @@ noteBodyEl.addEventListener("click", () => {
 noteBodyEl.addEventListener("focus", () => {
   setTimeout(() => {
     syncViewportMetrics();
-    noteBodyEl.scrollTop = noteBodyEl.scrollHeight;
   }, 220);
 });
 
 document.getElementById("saveNoteBtn").addEventListener("click", () => {
   const title = noteTitleInput.value.trim();
-  const body = noteBodyEl.value;
+  const body = getNoteBodyValue();
+  const plainText = bodyToPlainText({ body }).trim();
 
-  if (!title && !body.trim()) {
+  if (!title && !plainText) {
     alert("제목이나 내용을 입력해 주세요.");
     return;
   }
