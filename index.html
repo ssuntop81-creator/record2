@@ -118,6 +118,7 @@ main {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 15px;
 }
 
@@ -126,6 +127,28 @@ main {
   font-size: 20px;
   font-weight: normal;
   margin: 0;
+}
+
+.notes-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.done-reorder-btn {
+  display: none;
+  border: 1px solid #92775D;
+  background: #92775D;
+  color: #FFFDF8;
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.notes-panel.reordering .done-reorder-btn {
+  display: inline-flex;
+  align-items: center;
 }
 
 .new-note-btn {
@@ -442,10 +465,13 @@ main {
 </header>
 
 <main>
-  <section class="notes-panel">
+  <section class="notes-panel" id="notesPanel">
     <div class="notes-heading">
       <h2>목록</h2>
-      <button class="new-note-btn" id="newNoteBtn">＋ 새 메모</button>
+      <div class="notes-actions">
+        <button type="button" class="done-reorder-btn" id="doneReorderBtn">순서 완료</button>
+        <button type="button" class="new-note-btn" id="newNoteBtn">＋ 새 메모</button>
+      </div>
     </div>
 
     <div class="note-list" id="noteList"></div>
@@ -492,11 +518,86 @@ const colorMap = {
   "#3478C8": "rgb(52, 120, 200)"
 };
 
+function normalizeColor(color) {
+  if (!color) return null;
+  const value = String(color).replace(/\s/g, "").toLowerCase();
+  for (const hex of allowedColors) {
+    if (value === hex.toLowerCase()) return hex;
+    if (value === colorMap[hex].replace(/\s/g, "").toLowerCase()) return hex;
+  }
+  return null;
+}
+
+function sanitizeColorFragment(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+
+  // <font color="...">를 span으로 변환
+  template.content.querySelectorAll("font").forEach(fontEl => {
+    const span = document.createElement("span");
+    const color = normalizeColor(fontEl.getAttribute("color"));
+    if (color) span.style.color = color;
+    while (fontEl.firstChild) span.appendChild(fontEl.firstChild);
+    fontEl.replaceWith(span);
+  });
+
+  template.content.querySelectorAll("*").forEach(el => {
+    if (el.tagName === "BR") return;
+    if (el.tagName !== "SPAN") {
+      el.replaceWith(document.createTextNode(el.textContent || ""));
+      return;
+    }
+
+    const color = normalizeColor(el.style.color);
+    [...el.attributes].forEach(attr => el.removeAttribute(attr.name));
+    if (color) {
+      el.setAttribute("style", `color:${color}`);
+    }
+  });
+
+  return template.content;
+}
+
+function serializeSanitizedHtml(html) {
+  const holder = document.createElement("div");
+  holder.appendChild(sanitizeColorFragment(html));
+  return holder.innerHTML;
+}
+
+function normalizeNoteRecord(raw, index = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = typeof raw.id === "string" && raw.id.trim()
+    ? raw.id.trim()
+    : `note_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 7)}`;
+  const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : "제목 없음";
+  const color = normalizeColor(raw.color) || "#665744";
+
+  let body = "";
+  if (typeof raw.body === "string") {
+    if (raw.body.startsWith(NOTE_HTML_PREFIX)) {
+      const cleanHtml = serializeSanitizedHtml(raw.body.slice(NOTE_HTML_PREFIX.length));
+      body = NOTE_HTML_PREFIX + cleanHtml;
+    } else {
+      body = raw.body;
+    }
+  }
+
+  return {
+    id,
+    title,
+    body,
+    color,
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined
+  };
+}
+
 function readNotes() {
   try {
     const raw = localStorage.getItem(NOTES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((n, i) => normalizeNoteRecord(n, i)).filter(Boolean);
   } catch {
     return [];
   }
@@ -505,6 +606,7 @@ function readNotes() {
 let notes = readNotes();
 let selectedNoteId = null;
 let selectedNoteColor = "#665744";
+let modalHistoryPushed = false;
 
 function saveNotes() {
   localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
@@ -517,51 +619,13 @@ function formatDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-/* 색상 정제 & 렌더링 */
-
-function normalizeColor(color) {
-  if (!color) return null;
-  const value = color.replace(/\s/g, "").toLowerCase();
-  for (const hex of allowedColors) {
-    if (value === hex.toLowerCase()) return hex;
-    if (value === colorMap[hex].replace(/\s/g, "").toLowerCase()) return hex;
-  }
-  return null;
-}
-
-function sanitizeColorFragment(html) {
-  const template = document.createElement("template");
-  template.innerHTML = html;
-
-  template.content.querySelectorAll("*").forEach(el => {
-    if (el.tagName !== "SPAN") {
-      if (el.tagName === "BR") return;
-      el.replaceWith(document.createTextNode(el.textContent || ""));
-      return;
-    }
-
-    const color = normalizeColor(el.style.color);
-    if (color) {
-      el.setAttribute("style", `color:${color}`);
-    } else {
-      el.removeAttribute("style");
-    }
-
-    [...el.attributes].forEach(attr => {
-      if (attr.name !== "style") el.removeAttribute(attr.name);
-    });
-  });
-
-  return template.content;
-}
-
 function getNotePreview(note) {
   if (typeof note.body === "string" && note.body.startsWith(NOTE_HTML_PREFIX)) {
     const temp = document.createElement("div");
-    temp.innerHTML = note.body.slice(NOTE_HTML_PREFIX.length);
-    return temp.textContent || "";
+    temp.appendChild(sanitizeColorFragment(note.body.slice(NOTE_HTML_PREFIX.length)));
+    return (temp.textContent || "").replace(/\s+/g, " ").trim();
   }
-  return note.body || "";
+  return String(note.body || "").replace(/\s+/g, " ").trim();
 }
 
 function renderNoteBody(value) {
@@ -575,7 +639,8 @@ function renderNoteBody(value) {
 }
 
 function getNoteBodyValue() {
-  return NOTE_HTML_PREFIX + document.getElementById("noteBody").innerHTML;
+  const html = serializeSanitizedHtml(document.getElementById("noteBody").innerHTML);
+  return NOTE_HTML_PREFIX + html;
 }
 
 /* 설정 메뉴 & 백업/복원/초기화 */
@@ -618,9 +683,13 @@ restoreFile.addEventListener("change", async e => {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    const imported = Array.isArray(data?.tips) ? data.tips : Array.isArray(data) ? data : null;
-    if (!imported) {
+    const rawList = Array.isArray(data?.tips) ? data.tips : Array.isArray(data) ? data : null;
+    if (!rawList) {
       alert("복원할 메모 데이터가 없는 JSON 파일입니다.");
+      return;
+    }
+    const imported = rawList.map((n, i) => normalizeNoteRecord(n, i)).filter(Boolean);
+    if (notes.length > 0 && !confirm(`기존 메모 ${notes.length}개를 덮어쓰고 ${imported.length}개로 복원할까요?`)) {
       return;
     }
     notes = imported;
@@ -630,8 +699,9 @@ restoreFile.addEventListener("change", async e => {
     alert("복원이 완료되었습니다.");
   } catch {
     alert("올바른 백업 JSON 파일이 아닙니다.");
+  } finally {
+    settingsMenu.classList.remove("show");
   }
-  settingsMenu.classList.remove("show");
 });
 
 document.getElementById("clearBtn").addEventListener("click", () => {
@@ -643,10 +713,12 @@ document.getElementById("clearBtn").addEventListener("click", () => {
   settingsMenu.classList.remove("show");
 });
 
-/* 메모 목록 & 2초 길게 눌러 순서 변경 */
+/* 메모 목록 & 2초 길게 눌러 순서 변경 (수동 완료) */
+
+const notesPanel = document.getElementById("notesPanel");
+const doneReorderBtn = document.getElementById("doneReorderBtn");
 
 let longPressTimer = null;
-let reorderExitTimer = null;
 let reorderMode = false;
 let draggingElement = null;
 let pointerStart = null;
@@ -659,23 +731,17 @@ function clearLongPressTimer() {
   }
 }
 
-function clearReorderExitTimer() {
-  if (reorderExitTimer) {
-    clearTimeout(reorderExitTimer);
-    reorderExitTimer = null;
-  }
+function exitReorderMode() {
+  clearLongPressTimer();
+  reorderMode = false;
+  draggingElement = null;
+  renderNoteList();
 }
 
-function scheduleReorderExit() {
-  clearReorderExitTimer();
-  reorderExitTimer = setTimeout(() => {
-    reorderMode = false;
-    reorderExitTimer = null;
-    renderNoteList();
-  }, 2000);
-}
+doneReorderBtn.addEventListener("click", exitReorderMode);
 
 function startLongPress(e, button) {
+  if (reorderMode) return;
   if (e.button !== undefined && e.button !== 0) return;
   clearLongPressTimer();
   const noteId = button.dataset.noteId;
@@ -687,7 +753,6 @@ function startLongPress(e, button) {
     selectedNoteId = noteId;
     suppressClick = true;
     renderNoteList();
-    scheduleReorderExit();
   }, 2000);
 }
 
@@ -715,13 +780,13 @@ function reorderNotes(sourceId, targetId) {
   notes.splice(toIdx, 0, moved);
   saveNotes();
   renderNoteList();
-  if (reorderMode) scheduleReorderExit();
 }
 
 function renderNoteList() {
   const list = document.getElementById("noteList");
   list.innerHTML = "";
   list.classList.toggle("reorder-mode", reorderMode);
+  notesPanel.classList.toggle("reordering", reorderMode);
 
   if (!notes.length) {
     const empty = document.createElement("div");
@@ -767,7 +832,6 @@ function renderNoteList() {
       if (!reorderMode) return;
       draggingElement = item;
       item.classList.add("dragging");
-      clearReorderExitTimer();
       e.dataTransfer?.setData("text/plain", note.id);
     });
 
@@ -789,7 +853,6 @@ function renderNoteList() {
         el.classList.remove("dragging", "drag-over");
       });
       draggingElement = null;
-      if (reorderMode) scheduleReorderExit();
     });
 
     item.addEventListener("click", () => {
@@ -797,10 +860,7 @@ function renderNoteList() {
         suppressClick = false;
         return;
       }
-      if (reorderMode) {
-        scheduleReorderExit();
-        return;
-      }
+      if (reorderMode) return;
       openNoteModal(note.id);
     });
 
@@ -840,10 +900,7 @@ function exitEditMode() {
 }
 
 function openNoteModal(noteId = null) {
-  clearLongPressTimer();
-  clearReorderExitTimer();
-  reorderMode = false;
-  renderNoteList();
+  if (reorderMode) exitReorderMode();
 
   selectedNoteId = noteId;
   const existing = noteId ? notes.find(n => n.id === noteId) : null;
@@ -851,7 +908,7 @@ function openNoteModal(noteId = null) {
   if (existing) {
     noteModalTitle.textContent = "메모 보기";
     noteTitleInput.value = existing.title || "";
-    selectedNoteColor = allowedColors.includes(existing.color) ? existing.color : "#665744";
+    selectedNoteColor = normalizeColor(existing.color) || "#665744";
     setColorButtonState(selectedNoteColor);
     renderNoteBody(existing.body || "");
     deleteNoteBtn.classList.remove("hidden");
@@ -867,28 +924,41 @@ function openNoteModal(noteId = null) {
   }
 
   noteModal.classList.add("show");
-  history.pushState({ modal: "note", id: noteId }, "");
+  if (!modalHistoryPushed) {
+    history.pushState({ modal: "note" }, "");
+    modalHistoryPushed = true;
+  }
 }
 
 function closeNoteModal(fromPopstate = false) {
   noteModal.classList.remove("show");
   exitEditMode();
-  if (!fromPopstate && history.state?.modal === "note") {
-    history.back();
+  if (!fromPopstate && modalHistoryPushed) {
+    modalHistoryPushed = false;
+    if (history.state?.modal === "note") {
+      history.back();
+    }
+  } else if (fromPopstate) {
+    modalHistoryPushed = false;
   }
 }
 
 document.querySelectorAll(".note-color-btn").forEach(button => {
   button.addEventListener("mousedown", e => e.preventDefault());
   button.addEventListener("click", () => {
-    const color = button.dataset.color;
+    const color = normalizeColor(button.dataset.color) || "#665744";
     selectedNoteColor = color;
     setColorButtonState(color);
     enterEditMode(false);
 
     noteBodyEl.focus();
-    document.execCommand("styleWithCSS", false, true);
-    document.execCommand("foreColor", false, color);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+      document.execCommand("styleWithCSS", false, true);
+      document.execCommand("foreColor", false, color);
+    } else {
+      noteBodyEl.style.color = color;
+    }
   });
 });
 
