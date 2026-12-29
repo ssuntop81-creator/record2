@@ -118,37 +118,46 @@ main {
 }
 
 .notes-heading {
-  display: flex;
-  justify-content: flex-end;
+  display: none;
+  justify-content: space-between;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.notes-heading:empty {
-  display: none;
+.notes-panel.reordering .notes-heading {
+  display: flex;
+}
+
+.reorder-notice {
+  font-size: 12px;
+  color: #8C765D;
 }
 
 .notes-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
-.done-reorder-btn {
-  display: none;
+.cancel-reorder-btn {
+  border: 1px solid #DCCDB8;
+  background: #F7F1E7;
+  color: #806B53;
+  border-radius: 20px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
+.save-reorder-btn {
   border: 1px solid #92775D;
   background: #92775D;
   color: #FFFDF8;
   border-radius: 20px;
-  padding: 8px 14px;
+  padding: 8px 15px;
   font-size: 13px;
   font-weight: bold;
-}
-
-.notes-panel.reordering .done-reorder-btn {
-  display: inline-flex;
-  align-items: center;
 }
 
 .new-note-btn {
@@ -176,7 +185,6 @@ main {
   display: flex;
   align-items: center;
   gap: 10px;
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -190,33 +198,6 @@ main {
   display: block;
   min-width: 0;
   flex: 1;
-}
-
-.note-drag-handle {
-  display: none;
-  flex: 0 0 27px;
-  width: 27px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  color: #92775D;
-  font-size: 21px;
-  letter-spacing: -3px;
-  cursor: grab;
-  touch-action: none;
-}
-
-.note-list.reorder-mode .note-drag-handle { display: flex; }
-.note-list.reorder-mode .note-item { touch-action: none; }
-
-.note-item.dragging {
-  opacity: 0.55;
-  border: 2px dashed #92775D;
-  background: #F2EADB;
-}
-
-.note-item.drag-over {
-  border-top: 3px solid #92775D;
 }
 
 .note-item-title {
@@ -236,6 +217,40 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.note-move-controls {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.note-list.reorder-mode .note-move-controls {
+  display: flex;
+}
+
+.note-move-btn {
+  width: 34px;
+  height: 26px;
+  border: 1px solid #DCCDB8;
+  border-radius: 6px;
+  background: #F7F1E7;
+  color: #665744;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.note-move-btn:hover:not(:disabled) {
+  background: #ECE2D2;
+}
+
+.note-move-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .note-empty {
@@ -461,9 +476,10 @@ main {
     <button class="settings-btn" id="settingsBtn" aria-label="설정">⚙</button>
 
     <div class="settings-menu" id="settingsMenu">
-      <button id="backupBtn">↓ 백업하기</button>
-      <button id="restoreBtn">↑ 복원하기</button>
-      <button id="clearBtn" class="danger">모든 메모 지우기</button>
+      <button type="button" id="reorderBtn">↕ 순서변경</button>
+      <button type="button" id="backupBtn">↓ 백업하기</button>
+      <button type="button" id="restoreBtn">↑ 복원하기</button>
+      <button type="button" id="clearBtn" class="danger">모든 메모 지우기</button>
     </div>
 
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -473,8 +489,10 @@ main {
 <main>
   <section class="notes-panel" id="notesPanel">
     <div class="notes-heading">
+      <span class="reorder-notice">화살표로 순서를 옮긴 뒤 저장하세요.</span>
       <div class="notes-actions">
-        <button type="button" class="done-reorder-btn" id="doneReorderBtn">순서 완료</button>
+        <button type="button" class="cancel-reorder-btn" id="cancelReorderBtn">취소</button>
+        <button type="button" class="save-reorder-btn" id="saveReorderBtn">이 순서로 저장</button>
       </div>
     </div>
 
@@ -674,11 +692,13 @@ function readNotes() {
 }
 
 let notes = readNotes();
+let draftNotes = null;
 let selectedNoteId = null;
 let selectedNoteColor = "#665744";
 let pendingTypingColor = null;
 let modalHistoryPushed = false;
 let savedRange = null;
+let reorderMode = false;
 
 function saveNotes() {
   localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
@@ -843,10 +863,14 @@ function wrapInsertedTextWithPendingColor(e) {
 
 document.addEventListener("selectionchange", captureSelectionIfInsideBody);
 
-/* 설정 메뉴 & 백업/복원/초기화 */
+/* 설정 메뉴 & 순서변경/백업/복원/초기화 */
 
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsMenu = document.getElementById("settingsMenu");
+const notesPanel = document.getElementById("notesPanel");
+const reorderBtn = document.getElementById("reorderBtn");
+const cancelReorderBtn = document.getElementById("cancelReorderBtn");
+const saveReorderBtn = document.getElementById("saveReorderBtn");
 
 settingsBtn.addEventListener("click", e => {
   e.stopPropagation();
@@ -855,6 +879,38 @@ settingsBtn.addEventListener("click", e => {
 
 settingsMenu.addEventListener("click", e => e.stopPropagation());
 document.addEventListener("click", () => settingsMenu.classList.remove("show"));
+
+function enterReorderMode() {
+  if (notes.length < 2) {
+    settingsMenu.classList.remove("show");
+    alert("순서를 변경할 메모가 2개 이상 필요해요.");
+    return;
+  }
+  reorderMode = true;
+  draftNotes = [...notes];
+  settingsMenu.classList.remove("show");
+  renderNoteList();
+}
+
+function cancelReorderMode() {
+  reorderMode = false;
+  draftNotes = null;
+  renderNoteList();
+}
+
+function saveReorderMode() {
+  if (Array.isArray(draftNotes)) {
+    notes = [...draftNotes];
+    saveNotes();
+  }
+  reorderMode = false;
+  draftNotes = null;
+  renderNoteList();
+}
+
+reorderBtn.addEventListener("click", enterReorderMode);
+cancelReorderBtn.addEventListener("click", cancelReorderMode);
+saveReorderBtn.addEventListener("click", saveReorderMode);
 
 document.getElementById("backupBtn").addEventListener("click", () => {
   const payload = {
@@ -893,6 +949,8 @@ restoreFile.addEventListener("change", async e => {
       return;
     }
     notes = imported;
+    draftNotes = null;
+    reorderMode = false;
     selectedNoteId = null;
     saveNotes();
     renderNoteList();
@@ -907,88 +965,34 @@ restoreFile.addEventListener("change", async e => {
 document.getElementById("clearBtn").addEventListener("click", () => {
   if (!confirm("모든 메모를 삭제할까요?")) return;
   notes = [];
+  draftNotes = null;
+  reorderMode = false;
   selectedNoteId = null;
   saveNotes();
   renderNoteList();
   settingsMenu.classList.remove("show");
 });
 
-/* 메모 목록 & 2초 길게 눌러 순서 변경 (수동 완료) */
+/* 메모 목록 렌더링 & 화살표 이동 */
 
-const notesPanel = document.getElementById("notesPanel");
-const doneReorderBtn = document.getElementById("doneReorderBtn");
-
-let longPressTimer = null;
-let reorderMode = false;
-let draggingElement = null;
-let pointerStart = null;
-let suppressClick = false;
-
-function clearLongPressTimer() {
-  if (longPressTimer) {
-    clearTimeout(longPressTimer);
-    longPressTimer = null;
-  }
-}
-
-function exitReorderMode() {
-  clearLongPressTimer();
-  reorderMode = false;
-  draggingElement = null;
-  renderNoteList();
-}
-
-doneReorderBtn.addEventListener("click", exitReorderMode);
-
-function startLongPress(e, button) {
-  if (reorderMode) return;
-  if (e.button !== undefined && e.button !== 0) return;
-  clearLongPressTimer();
-  const noteId = button.dataset.noteId;
-  if (!noteId) return;
-
-  pointerStart = { x: e.clientX ?? 0, y: e.clientY ?? 0 };
-  longPressTimer = setTimeout(() => {
-    reorderMode = true;
-    selectedNoteId = noteId;
-    suppressClick = true;
-    renderNoteList();
-  }, 2000);
-}
-
-function handlePointerMove(e) {
-  if (!longPressTimer || !pointerStart) return;
-  const dx = (e.clientX ?? 0) - pointerStart.x;
-  const dy = (e.clientY ?? 0) - pointerStart.y;
-  if (Math.hypot(dx, dy) > 10) {
-    clearLongPressTimer();
-  }
-}
-
-function cancelLongPress() {
-  clearLongPressTimer();
-  pointerStart = null;
-}
-
-function reorderNotes(sourceId, targetId) {
-  if (!sourceId || !targetId || sourceId === targetId) return;
-  const fromIdx = notes.findIndex(n => n.id === sourceId);
-  const toIdx = notes.findIndex(n => n.id === targetId);
-  if (fromIdx === -1 || toIdx === -1) return;
-
-  const [moved] = notes.splice(fromIdx, 1);
-  notes.splice(toIdx, 0, moved);
-  saveNotes();
+function moveDraftNote(index, delta) {
+  if (!Array.isArray(draftNotes)) return;
+  const targetIndex = index + delta;
+  if (targetIndex < 0 || targetIndex >= draftNotes.length) return;
+  const [moved] = draftNotes.splice(index, 1);
+  draftNotes.splice(targetIndex, 0, moved);
   renderNoteList();
 }
 
 function renderNoteList() {
   const list = document.getElementById("noteList");
+  const displayNotes = reorderMode && Array.isArray(draftNotes) ? draftNotes : notes;
+
   list.innerHTML = "";
   list.classList.toggle("reorder-mode", reorderMode);
   notesPanel.classList.toggle("reordering", reorderMode);
 
-  if (!notes.length) {
+  if (!displayNotes.length) {
     const empty = document.createElement("div");
     empty.className = "note-empty";
     empty.textContent = "아직 저장된 메모가 없어요. 상단의 '＋ 새 메모'로 추가해 보세요.";
@@ -996,20 +1000,13 @@ function renderNoteList() {
     return;
   }
 
-  notes.forEach(note => {
-    const item = document.createElement("button");
-    item.type = "button";
+  displayNotes.forEach((note, index) => {
+    const item = document.createElement("div");
     item.className = "note-item";
     item.dataset.noteId = note.id;
-    item.draggable = reorderMode;
-    if (note.id === selectedNoteId) item.classList.add("selected");
+    if (!reorderMode && note.id === selectedNoteId) item.classList.add("selected");
 
-    const handle = document.createElement("span");
-    handle.className = "note-drag-handle";
-    handle.textContent = "⋮⋮";
-    handle.setAttribute("aria-hidden", "true");
-
-    const textWrap = document.createElement("span");
+    const textWrap = document.createElement("div");
     textWrap.className = "note-item-text";
 
     const titleEl = document.createElement("span");
@@ -1021,48 +1018,39 @@ function renderNoteList() {
     previewEl.textContent = getNotePreview(note) || "내용 없음";
 
     textWrap.append(titleEl, previewEl);
-    item.append(handle, textWrap);
 
-    item.addEventListener("pointerdown", e => startLongPress(e, item));
-    item.addEventListener("pointermove", handlePointerMove);
-    item.addEventListener("pointerup", cancelLongPress);
-    item.addEventListener("pointercancel", cancelLongPress);
+    const controls = document.createElement("div");
+    controls.className = "note-move-controls";
 
-    item.addEventListener("dragstart", e => {
-      if (!reorderMode) return;
-      draggingElement = item;
-      item.classList.add("dragging");
-      e.dataTransfer?.setData("text/plain", note.id);
+    const upBtn = document.createElement("button");
+    upBtn.type = "button";
+    upBtn.className = "note-move-btn";
+    upBtn.textContent = "▲";
+    upBtn.setAttribute("aria-label", "위로 이동");
+    upBtn.disabled = index === 0;
+    upBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      moveDraftNote(index, -1);
     });
 
-    item.addEventListener("dragover", e => {
-      if (!reorderMode || !draggingElement || draggingElement === item) return;
-      e.preventDefault();
-      list.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
-      item.classList.add("drag-over");
+    const downBtn = document.createElement("button");
+    downBtn.type = "button";
+    downBtn.className = "note-move-btn";
+    downBtn.textContent = "▼";
+    downBtn.setAttribute("aria-label", "아래로 이동");
+    downBtn.disabled = index === displayNotes.length - 1;
+    downBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      moveDraftNote(index, 1);
     });
 
-    item.addEventListener("drop", e => {
-      if (!reorderMode || !draggingElement || draggingElement === item) return;
-      e.preventDefault();
-      reorderNotes(draggingElement.dataset.noteId, item.dataset.noteId);
-    });
+    controls.append(upBtn, downBtn);
+    item.append(textWrap, controls);
 
-    item.addEventListener("dragend", () => {
-      list.querySelectorAll(".dragging, .drag-over").forEach(el => {
-        el.classList.remove("dragging", "drag-over");
-      });
-      draggingElement = null;
-    });
-
-    item.addEventListener("click", () => {
-      if (suppressClick) {
-        suppressClick = false;
-        return;
-      }
-      if (reorderMode) return;
-      openNoteModal(note.id);
-    });
+    if (!reorderMode) {
+      item.style.cursor = "pointer";
+      item.addEventListener("click", () => openNoteModal(note.id));
+    }
 
     list.appendChild(item);
   });
@@ -1092,7 +1080,7 @@ function exitEditMode() {
 }
 
 function openNoteModal(noteId = null) {
-  if (reorderMode) exitReorderMode();
+  if (reorderMode) cancelReorderMode();
 
   selectedNoteId = noteId;
   savedRange = null;
