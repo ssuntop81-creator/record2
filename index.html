@@ -1,463 +1,293 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual">
-<meta name="theme-color" content="#F7F3E9">
-<link rel="manifest" href="./manifest.json">
-<title>r메모</title>
+function startTipLongPress(e, button) {
+  if (e.button !== undefined && e.button !== 0) return;
+  clearTipLongPressTimer();
+  const tipId = button.dataset.tipId;
+  if (!tipId) return;
 
-<style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: #F7F3E9;
-  color: #665744;
-  font-family: "Malgun Gothic", sans-serif;
+  tipPointerStart = { x: e.clientX ?? 0, y: e.clientY ?? 0 };
+  tipLongPressTimer = setTimeout(() => {
+    tipReorderMode = true;
+    selectedTipId = tipId;
+    suppressTipClick = true;
+    renderTipList();
+    scheduleTipReorderExit();
+  }, 2000);
 }
 
-button, input, textarea {
-  font: inherit;
-  color: inherit;
+function handleTipPointerMove(e) {
+  if (!tipLongPressTimer || !tipPointerStart) return;
+  const dx = (e.clientX ?? 0) - tipPointerStart.x;
+  const dy = (e.clientY ?? 0) - tipPointerStart.y;
+  if (Math.hypot(dx, dy) > 10) {
+    clearTipLongPressTimer();
+  }
 }
 
-button { cursor: pointer; }
-
-/* 상단 바 */
-
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 36px 18px 12px;
-  max-width: 650px;
-  margin: 0 auto;
-  position: relative;
+function cancelTipLongPress() {
+  clearTipLongPressTimer();
+  tipPointerStart = null;
 }
 
-.app-title {
-  margin: 0;
-  font-family: Georgia, serif;
-  font-size: 22px;
-  font-weight: normal;
-  color: #665744;
+function reorderTips(sourceId, targetId) {
+  if (!sourceId || !targetId || sourceId === targetId) return;
+  const fromIdx = tips.findIndex(t => t.id === sourceId);
+  const toIdx = tips.findIndex(t => t.id === targetId);
+  if (fromIdx === -1 || toIdx === -1) return;
+
+  const [moved] = tips.splice(fromIdx, 1);
+  tips.splice(toIdx, 0, moved);
+  saveTips();
+  renderTipList();
+  if (tipReorderMode) scheduleTipReorderExit();
 }
 
-.settings-wrap {
-  position: relative;
+function renderTipList() {
+  const list = document.getElementById("tipList");
+  list.innerHTML = "";
+  list.classList.toggle("reorder-mode", tipReorderMode);
+
+  if (!tips.length) {
+    const empty = document.createElement("div");
+    empty.className = "tip-empty";
+    empty.textContent = "아직 저장된 팁이 없어요. 우측 상단의 '＋ 새 팁'으로 추가해 보세요.";
+    list.appendChild(empty);
+    return;
+  }
+
+  tips.forEach(tip => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "tip-item";
+    item.dataset.tipId = tip.id;
+    item.draggable = tipReorderMode;
+    if (tip.id === selectedTipId) item.classList.add("selected");
+
+    const handle = document.createElement("span");
+    handle.className = "tip-drag-handle";
+    handle.textContent = "⋮⋮";
+    handle.setAttribute("aria-hidden", "true");
+
+    const textWrap = document.createElement("span");
+    textWrap.className = "tip-item-text";
+
+    const titleEl = document.createElement("span");
+    titleEl.className = "tip-item-title";
+    titleEl.textContent = tip.title || "제목 없음";
+
+    const previewEl = document.createElement("span");
+    previewEl.className = "tip-item-preview";
+    previewEl.textContent = getTipPreview(tip) || "내용 없음";
+
+    textWrap.append(titleEl, previewEl);
+    item.append(handle, textWrap);
+
+    item.addEventListener("pointerdown", e => startTipLongPress(e, item));
+    item.addEventListener("pointermove", handleTipPointerMove);
+    item.addEventListener("pointerup", cancelTipLongPress);
+    item.addEventListener("pointercancel", cancelTipLongPress);
+
+    item.addEventListener("dragstart", e => {
+      if (!tipReorderMode) return;
+      tipDraggingElement = item;
+      item.classList.add("dragging");
+      clearTipReorderExitTimer();
+      e.dataTransfer?.setData("text/plain", tip.id);
+    });
+
+    item.addEventListener("dragover", e => {
+      if (!tipReorderMode || !tipDraggingElement || tipDraggingElement === item) return;
+      e.preventDefault();
+      list.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
+      item.classList.add("drag-over");
+    });
+
+    item.addEventListener("drop", e => {
+      if (!tipReorderMode || !tipDraggingElement || tipDraggingElement === item) return;
+      e.preventDefault();
+      reorderTips(tipDraggingElement.dataset.tipId, item.dataset.tipId);
+    });
+
+    item.addEventListener("dragend", () => {
+      list.querySelectorAll(".dragging, .drag-over").forEach(el => {
+        el.classList.remove("dragging", "drag-over");
+      });
+      tipDraggingElement = null;
+      if (tipReorderMode) scheduleTipReorderExit();
+    });
+
+    item.addEventListener("click", () => {
+      if (suppressTipClick) {
+        suppressTipClick = false;
+        return;
+      }
+      if (tipReorderMode) {
+        scheduleTipReorderExit();
+        return;
+      }
+      openTipModal(tip.id);
+    });
+
+    list.appendChild(item);
+  });
 }
 
-.settings-btn {
-  width: 39px;
-  height: 39px;
-  border: 1px solid #DCCDB8;
-  background: #FFFDF8;
-  border-radius: 50%;
-  font-size: 21px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* 팁 모달 & 편집 모드 */
+
+const tipModal = document.getElementById("tipModal");
+const tipEditor = document.getElementById("tipEditor");
+const tipTitleInput = document.getElementById("tipTitle");
+const tipBodyEl = document.getElementById("tipBody");
+const tipModalTitle = document.getElementById("tipModalTitle");
+const deleteTipBtn = document.getElementById("deleteTipBtn");
+const tipHint = document.getElementById("tipHint");
+
+function enterTipEditMode(focusTitle = false) {
+  tipEditor.classList.add("editing");
+  tipTitleInput.readOnly = false;
+  tipBodyEl.contentEditable = "true";
+  tipHint.textContent = "저장 버튼을 누르면 팁 목록에 반영돼요.";
+  if (focusTitle) {
+    tipTitleInput.focus();
+  }
 }
 
-.settings-menu {
-  display: none;
-  position: absolute;
-  right: 0;
-  top: 47px;
-  width: 175px;
-  background: #FFFCF5;
-  border: 1px solid #E6DAC8;
-  border-radius: 12px;
-  box-shadow: 0 5px 18px #806D502B;
-  z-index: 30;
-  overflow: hidden;
+function exitTipEditMode() {
+  tipEditor.classList.remove("editing");
+  tipTitleInput.readOnly = true;
+  tipBodyEl.contentEditable = "false";
+  tipHint.textContent = "제목이나 본문을 누르면 수정 모드로 전환돼요.";
 }
 
-.settings-menu.show { display: block; }
+function openTipModal(tipId = null) {
+  clearTipLongPressTimer();
+  clearTipReorderExitTimer();
+  tipReorderMode = false;
+  renderTipList();
 
-.settings-menu button {
-  display: block;
-  width: 100%;
-  padding: 13px 15px;
-  border: none;
-  background: transparent;
-  text-align: left;
-  font-size: 13px;
+  selectedTipId = tipId;
+  const existing = tipId ? tips.find(t => t.id === tipId) : null;
+
+  if (existing) {
+    tipModalTitle.textContent = "팁 보기";
+    tipTitleInput.value = existing.title || "";
+    selectedTipColor = allowedColors.includes(existing.color) ? existing.color : "#665744";
+    setTipColorButtonState(selectedTipColor);
+    renderTipBody(existing.body || "");
+    deleteTipBtn.classList.remove("hidden");
+    exitTipEditMode();
+  } else {
+    tipModalTitle.textContent = "새 팁 작성";
+    tipTitleInput.value = "";
+    selectedTipColor = "#665744";
+    setTipColorButtonState(selectedTipColor);
+    renderTipBody("");
+    deleteTipBtn.classList.add("hidden");
+    enterTipEditMode(true);
+  }
+
+  tipModal.classList.add("show");
 }
 
-.settings-menu button:hover {
-  background: #F2EADB;
+function closeTipModal() {
+  tipModal.classList.remove("show");
+  exitTipEditMode();
 }
 
-.settings-menu button + button {
-  border-top: 1px solid #EEE5D8;
-}
+document.getElementById("newTipBtn").addEventListener("click", () => openTipModal(null));
+document.getElementById("closeTipBtn").addEventListener("click", closeTipModal);
 
-.settings-menu .danger {
-  color: #C05A50;
-}
+tipModal.addEventListener("click", e => {
+  if (e.target === tipModal) closeTipModal();
+});
 
-/* 기본 레이아웃 */
+tipTitleInput.addEventListener("click", () => {
+  if (tipTitleInput.readOnly) enterTipEditMode(false);
+});
 
-main {
-  max-width: 650px;
-  margin: 6px auto 0;
-  padding: 0 15px 35px;
-}
+tipBodyEl.addEventListener("click", () => {
+  if (tipBodyEl.contentEditable !== "true") {
+    enterTipEditMode(false);
+    tipBodyEl.focus();
+  }
+});
 
-.notes-panel {
-  background: #FFFCF5;
-  border: 1px solid #E6DAC8;
-  border-radius: 12px;
-  padding: 18px;
-  box-shadow: 0 5px 15px #8A765015;
-}
+document.getElementById("saveTipBtn").addEventListener("click", () => {
+  const title = tipTitleInput.value.trim();
+  const body = getTipBodyValue();
+  const plainText = getTipPreview({ body }).trim();
 
-.notes-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-}
+  if (!title && !plainText) {
+    alert("제목이나 내용을 입력해 주세요.");
+    return;
+  }
 
-.notes-heading h2 {
-  font-family: Georgia, serif;
-  font-size: 20px;
-  font-weight: normal;
-  margin: 0;
-}
+  if (selectedTipId) {
+    const idx = tips.findIndex(t => t.id === selectedTipId);
+    if (idx !== -1) {
+      tips[idx] = {
+        ...tips[idx],
+        title: title || "제목 없음",
+        body,
+        color: selectedTipColor,
+        updatedAt: new Date().toISOString()
+      };
+    }
+  } else {
+    const newTip = {
+      id: `tip_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      title: title || "제목 없음",
+      body,
+      color: selectedTipColor,
+      createdAt: new Date().toISOString()
+    };
+    tips.unshift(newTip);
+    selectedTipId = newTip.id;
+  }
 
-.new-note-btn {
-  border: 1px solid #DCCDB8;
-  background: #F7F1E7;
-  color: #806B53;
-  border-radius: 20px;
-  padding: 8px 15px;
-  font-size: 13px;
-}
+  saveTips();
+  renderTipList();
+  closeTipModal();
+});
 
-.note-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
+deleteTipBtn.addEventListener("click", () => {
+  if (!selectedTipId) return;
+  if (!confirm("이 팁을 삭제할까요?")) return;
+  tips = tips.filter(t => t.id !== selectedTipId);
+  selectedTipId = null;
+  saveTips();
+  renderTipList();
+  closeTipModal();
+});
 
-.note-item {
-  width: 100%;
-  padding: 13px 14px;
-  text-align: left;
-  border: 1px solid #EEE5D8;
-  border-radius: 8px;
-  background: #FFFDF9;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-}
+/* 뒤로가기 대응 & 초기 렌더링 */
 
-.note-item.selected {
-  background: #EDE1D0;
-  border-color: #B9A58B;
-}
+window.addEventListener("popstate", e => {
+  if (tipModal.classList.contains("show")) {
+    closeTipModal();
+    return;
+  }
+  if (e.state?.view === "notebook" && e.state.date) {
+    const [y, m, d] = e.state.date.split("-").map(Number);
+    if (y && m && d) {
+      selectedDate = new Date(y, m - 1, d);
+      currentMonth = new Date(y, m - 1, 1);
+      renderNotebook();
+      renderCalendar();
+      showTab("notebook", false);
+      return;
+    }
+  }
+  renderCalendar();
+  showTab("calendar", false);
+});
 
-.note-item-text {
-  display: block;
-  min-width: 0;
-  flex: 1;
-}
+window.addEventListener("beforeunload", () => {
+  if (activeTab === "notebook") flushNotebookDraft();
+});
 
-.note-drag-handle {
-  display: none;
-  flex: 0 0 27px;
-  width: 27px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  color: #92775D;
-  font-size: 21px;
-  letter-spacing: -3px;
-  cursor: grab;
-  touch-action: none;
-}
-
-.note-list.reorder-mode .note-drag-handle { display: flex; }
-.note-list.reorder-mode .note-item { touch-action: none; }
-
-.note-item.dragging {
-  opacity: 0.55;
-  border: 2px dashed #92775D;
-  background: #F2EADB;
-}
-
-.note-item.drag-over {
-  border-top: 3px solid #92775D;
-}
-
-.note-item-title {
-  display: block;
-  font-size: 14px;
-  font-weight: bold;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note-item-preview {
-  display: block;
-  margin-top: 5px;
-  font-size: 12px;
-  color: #A18D75;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note-empty {
-  text-align: center;
-  padding: 26px 12px;
-  color: #A18D75;
-  font-size: 13px;
-  border: 1px dashed #E6DAC8;
-  border-radius: 8px;
-}
-
-/* 메모 모달: visualViewport 대응 + 상단 고정 + 본문만 스크롤 */
-
-.note-modal {
-  display: none;
-  position: fixed;
-  left: 0;
-  top: var(--vv-top, 0px);
-  width: 100%;
-  height: var(--vvh, 100dvh);
-  z-index: 100;
-  background: #3D332B66;
-  padding: 12px;
-  align-items: center;
-  justify-content: center;
-}
-
-.note-modal.show {
-  display: flex;
-}
-
-.note-modal.keyboard-open {
-  padding: 6px;
-  align-items: stretch;
-}
-
-.note-dialog {
-  width: 100%;
-  max-width: 600px;
-  height: min(90vh, 850px);
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #FFFCF5;
-  border: 1px solid #E6DAC8;
-  border-radius: 14px;
-  padding: 16px 18px;
-  box-shadow: 0 12px 35px #33271940;
-}
-
-.note-modal.keyboard-open .note-dialog {
-  height: 100%;
-  max-width: none;
-  border-radius: 10px;
-  padding: 12px 14px;
-}
-
-.note-sticky-header {
-  flex-shrink: 0;
-  background: #FFFCF5;
-  z-index: 2;
-}
-
-.note-modal-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.note-modal-heading strong {
-  font-size: 17px;
-}
-
-.note-close-btn {
-  width: 34px;
-  height: 34px;
-  border: 1px solid #DCCDB8;
-  border-radius: 50%;
-  background: #F7F1E7;
-  font-size: 20px;
-  line-height: 1;
-}
-
-.note-editor {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.note-title-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 8px;
-}
-
-.note-title-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  border-bottom: 1px solid #DCCDB8;
-  background: transparent;
-  padding: 8px 3px;
-  font-size: 17px;
-  font-weight: bold;
-  outline: none;
-}
-
-.note-title-input::placeholder {
-  color: #B7A58E;
-  font-weight: normal;
-}
-
-.note-save-btn {
-  flex-shrink: 0;
-  border: none;
-  border-radius: 20px;
-  background: #92775D;
-  color: white;
-  padding: 9px 17px;
-  font-size: 13px;
-  font-weight: bold;
-  display: none;
-}
-
-.note-editor.editing .note-save-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.note-color-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 3px;
-  border-top: 1px solid #E8DDCC;
-  border-bottom: 1px solid #E8DDCC;
-  background: #FFFCF5;
-}
-
-.note-color-toolbar span {
-  font-size: 12px;
-  color: #A18D75;
-  margin-right: 3px;
-}
-
-.note-color-btn {
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  border: 2px solid #E4D8C8;
-  cursor: pointer;
-  padding: 0;
-}
-
-.note-color-btn.selected-color {
-  outline: 2px solid #92775D;
-  outline-offset: 3px;
-}
-
-/* 오직 본문 영역만 스크롤 */
-.note-body {
-  width: 100%;
-  flex: 1 1 auto;
-  min-height: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  padding: 12px 4px 56px;
-  font-size: 15px;
-  line-height: 1.8;
-  color: #665744;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-}
-
-.note-body:empty::before {
-  content: attr(data-placeholder);
-  color: #B7A58E;
-  pointer-events: none;
-}
-
-.note-editor:not(.editing) .note-title-input,
-.note-editor:not(.editing) .note-body {
-  cursor: text;
-}
-
-.note-footer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px solid #EEE5D8;
-  background: #FFFCF5;
-  flex-shrink: 0;
-}
-
-.note-modal.keyboard-open .note-editor-hint {
-  display: none;
-}
-
-.note-editor-hint {
-  font-size: 11px;
-  color: #B09D85;
-}
-
-.note-delete-btn {
-  margin-left: auto;
-  border: 1px solid #E7C9C5;
-  border-radius: 18px;
-  background: #FFF4F2;
-  color: #C05A50;
-  padding: 7px 14px;
-  font-size: 12px;
-}
-
-.note-delete-btn.hidden { display: none; }
-
-@media (max-width: 480px) {
-  .topbar { padding: 28px 14px 10px; }
-  .settings-btn { width: 36px; height: 36px; }
-  .notes-panel { padding: 15px; }
-}
-</style>
-</head>
-
-<body>
-
-<header class="topbar">
-  <h1 class="app-title">메모</h1>
-
-  <div class="settings-wrap">
-    <button class="settings-btn" id="settingsBtn" aria-label="설정">⚙</button>
-
-    <div class="settings-menu" id="settingsMenu">
-      <button id="backupBtn">↓ 백업하기</button>
-      <button id="restoreBtn">↑ 복원하기</button>
-      <button id="clearBtn" class="danger">모든 메모 지우기</
+renderCalendar();
+renderNotebook();
+renderTipList();
+</script>
+</body>
+</html>
