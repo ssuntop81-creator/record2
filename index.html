@@ -518,6 +518,8 @@ const colorMap = {
   "#3478C8": "rgb(52, 120, 200)"
 };
 
+const BLOCK_TAGS = new Set(["DIV", "P", "LI", "SECTION", "ARTICLE", "HEADER", "FOOTER", "BLOCKQUOTE", "PRE", "H1", "H2", "H3", "H4", "H5", "H6"]);
+
 function normalizeColor(color) {
   if (!color) return null;
   const value = String(color).replace(/\s/g, "").toLowerCase();
@@ -528,34 +530,70 @@ function normalizeColor(color) {
   return null;
 }
 
+function sanitizeNodeForFragment(node, doc) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return [doc.createTextNode(node.nodeValue || "")];
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return [];
+
+  const tag = node.tagName;
+  if (tag === "BR") {
+    return [doc.createElement("br")];
+  }
+
+  let color = null;
+  if (tag === "FONT") {
+    color = normalizeColor(node.getAttribute("color"));
+  } else {
+    color = normalizeColor(node.style?.color);
+  }
+
+  const childrenOut = [];
+  node.childNodes.forEach(child => {
+    childrenOut.push(...sanitizeNodeForFragment(child, doc));
+  });
+
+  if (BLOCK_TAGS.has(tag)) {
+    const out = [...childrenOut];
+    if (out.length === 0 || out[out.length - 1].tagName !== "BR") {
+      out.push(doc.createElement("br"));
+    }
+    return out;
+  }
+
+  if (tag === "SPAN" || tag === "FONT") {
+    if (color) {
+      const span = doc.createElement("span");
+      span.setAttribute("style", `color:${color}`);
+      childrenOut.forEach(c => span.appendChild(c));
+      return [span];
+    }
+    return childrenOut;
+  }
+
+  return childrenOut;
+}
+
 function sanitizeColorFragment(html) {
   const template = document.createElement("template");
   template.innerHTML = String(html || "");
+  const frag = document.createDocumentFragment();
 
-  // <font color="...">를 span으로 변환
-  template.content.querySelectorAll("font").forEach(fontEl => {
-    const span = document.createElement("span");
-    const color = normalizeColor(fontEl.getAttribute("color"));
-    if (color) span.style.color = color;
-    while (fontEl.firstChild) span.appendChild(fontEl.firstChild);
-    fontEl.replaceWith(span);
+  template.content.childNodes.forEach((node, idx, arr) => {
+    const converted = sanitizeNodeForFragment(node, document);
+    // 마지막 블록의 trailing <br>은 중복 줄바꿈 방지를 위해 정리
+    if (
+      idx === arr.length - 1 &&
+      BLOCK_TAGS.has(node.tagName) &&
+      converted.length > 0 &&
+      converted[converted.length - 1].tagName === "BR"
+    ) {
+      converted.pop();
+    }
+    converted.forEach(el => frag.appendChild(el));
   });
 
-  template.content.querySelectorAll("*").forEach(el => {
-    if (el.tagName === "BR") return;
-    if (el.tagName !== "SPAN") {
-      el.replaceWith(document.createTextNode(el.textContent || ""));
-      return;
-    }
-
-    const color = normalizeColor(el.style.color);
-    [...el.attributes].forEach(attr => el.removeAttribute(attr.name));
-    if (color) {
-      el.setAttribute("style", `color:${color}`);
-    }
-  });
-
-  return template.content;
+  return frag;
 }
 
 function serializeSanitizedHtml(html) {
@@ -619,13 +657,19 @@ function formatDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function fragmentToPlainText(frag) {
+  const temp = document.createElement("div");
+  temp.appendChild(frag);
+  temp.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
+  return (temp.textContent || "").replace(/\u00a0/g, " ");
+}
+
 function getNotePreview(note) {
   if (typeof note.body === "string" && note.body.startsWith(NOTE_HTML_PREFIX)) {
-    const temp = document.createElement("div");
-    temp.appendChild(sanitizeColorFragment(note.body.slice(NOTE_HTML_PREFIX.length)));
-    return (temp.textContent || "").replace(/\s+/g, " ").trim();
+    const text = fragmentToPlainText(sanitizeColorFragment(note.body.slice(NOTE_HTML_PREFIX.length)));
+    return text.replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
   }
-  return String(note.body || "").replace(/\s+/g, " ").trim();
+  return String(note.body || "").replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function renderNoteBody(value) {
@@ -634,7 +678,11 @@ function renderNoteBody(value) {
   if (typeof value === "string" && value.startsWith(NOTE_HTML_PREFIX)) {
     area.appendChild(sanitizeColorFragment(value.slice(NOTE_HTML_PREFIX.length)));
   } else {
-    area.textContent = value || "";
+    const lines = String(value || "").split("\n");
+    lines.forEach((line, i) => {
+      if (i > 0) area.appendChild(document.createElement("br"));
+      area.appendChild(document.createTextNode(line));
+    });
   }
 }
 
