@@ -41,12 +41,10 @@ button { cursor: pointer; }
   position: relative;
 }
 
-.app-title {
-  margin: 0;
-  font-family: Georgia, serif;
-  font-size: 22px;
-  font-weight: normal;
-  color: #665744;
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .settings-wrap {
@@ -121,17 +119,14 @@ main {
 
 .notes-heading {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  margin-bottom: 15px;
+  margin-bottom: 12px;
 }
 
-.notes-heading h2 {
-  font-family: Georgia, serif;
-  font-size: 20px;
-  font-weight: normal;
-  margin: 0;
+.notes-heading:empty {
+  display: none;
 }
 
 .notes-actions {
@@ -292,14 +287,10 @@ main {
 
 .note-modal-heading {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 10px;
   flex-shrink: 0;
-}
-
-.note-modal-heading strong {
-  font-size: 17px;
 }
 
 .note-close-btn {
@@ -333,7 +324,6 @@ main {
   flex: 1;
   min-width: 0;
   border: none;
-  border-bottom: 1px solid #DCCDB8;
   background: transparent;
   padding: 8px 3px;
   font-size: 17px;
@@ -463,7 +453,9 @@ main {
 <body>
 
 <header class="topbar">
-  <h1 class="app-title">메모</h1>
+  <div class="topbar-left">
+    <button type="button" class="new-note-btn" id="newNoteBtn">＋ 새 메모</button>
+  </div>
 
   <div class="settings-wrap">
     <button class="settings-btn" id="settingsBtn" aria-label="설정">⚙</button>
@@ -481,10 +473,8 @@ main {
 <main>
   <section class="notes-panel" id="notesPanel">
     <div class="notes-heading">
-      <h2>목록</h2>
       <div class="notes-actions">
         <button type="button" class="done-reorder-btn" id="doneReorderBtn">순서 완료</button>
-        <button type="button" class="new-note-btn" id="newNoteBtn">＋ 새 메모</button>
       </div>
     </div>
 
@@ -493,9 +483,8 @@ main {
 </main>
 
 <div class="note-modal" id="noteModal">
-  <div class="note-dialog" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+  <div class="note-dialog" role="dialog" aria-modal="true" aria-label="메모 에디터">
     <div class="note-modal-heading">
-      <strong id="noteModalTitle">새 메모 작성</strong>
       <button class="note-close-btn" id="closeNoteBtn" aria-label="닫기">×</button>
     </div>
 
@@ -506,7 +495,7 @@ main {
       </div>
 
       <div class="note-color-toolbar" id="noteColorToolbar">
-        <span>파레트</span>
+        <span>글씨색상</span>
         <button type="button" class="note-color-btn selected-color" data-color="#665744" style="background:#665744" aria-label="기본 색상"></button>
         <button type="button" class="note-color-btn" data-color="#D9534F" style="background:#D9534F" aria-label="빨강"></button>
         <button type="button" class="note-color-btn" data-color="#3478C8" style="background:#3478C8" aria-label="파랑"></button>
@@ -730,7 +719,6 @@ const noteModal = document.getElementById("noteModal");
 const noteEditor = document.getElementById("noteEditor");
 const noteTitleInput = document.getElementById("noteTitle");
 const noteBodyEl = document.getElementById("noteBody");
-const noteModalTitle = document.getElementById("noteModalTitle");
 const deleteNoteBtn = document.getElementById("deleteNoteBtn");
 const noteHint = document.getElementById("noteHint");
 
@@ -931,7 +919,7 @@ function renderNoteList() {
   if (!notes.length) {
     const empty = document.createElement("div");
     empty.className = "note-empty";
-    empty.textContent = "아직 저장된 메모가 없어요. 우측 상단의 '＋ 새 메모'로 추가해 보세요.";
+    empty.textContent = "아직 저장된 메모가 없어요. 상단의 '＋ 새 메모'로 추가해 보세요.";
     list.appendChild(empty);
     return;
   }
@@ -1008,7 +996,7 @@ function renderNoteList() {
   });
 }
 
-/* 메모 모달 & 파레트 */
+/* 메모 모달 & 글씨색상 */
 
 function setColorButtonState(color) {
   document.querySelectorAll(".note-color-btn").forEach(button => {
@@ -1020,7 +1008,7 @@ function enterEditMode(focusTitle = false) {
   noteEditor.classList.add("editing");
   noteTitleInput.readOnly = false;
   noteBodyEl.contentEditable = "true";
-  noteHint.textContent = "글자를 선택한 뒤 파레트를 누르면 그 부분만 색이 바뀌어요.";
+  noteHint.textContent = "글자를 선택한 뒤 글씨색상을 누르면 그 부분만 색이 바뀌어요.";
   if (focusTitle) noteTitleInput.focus();
 }
 
@@ -1039,7 +1027,6 @@ function openNoteModal(noteId = null) {
   const existing = noteId ? notes.find(n => n.id === noteId) : null;
 
   if (existing) {
-    noteModalTitle.textContent = "메모 보기";
     noteTitleInput.value = existing.title || "";
     selectedNoteColor = normalizeColor(existing.color) || "#665744";
     setColorButtonState(selectedNoteColor);
@@ -1047,7 +1034,6 @@ function openNoteModal(noteId = null) {
     deleteNoteBtn.classList.remove("hidden");
     exitEditMode();
   } else {
-    noteModalTitle.textContent = "새 메모 작성";
     noteTitleInput.value = "";
     selectedNoteColor = "#665744";
     setColorButtonState(selectedNoteColor);
@@ -1177,7 +1163,6 @@ document.getElementById("saveNoteBtn").addEventListener("click", () => {
   saveNotes();
   renderNoteList();
   renderNoteBody(body);
-  noteModalTitle.textContent = "메모 보기";
   deleteNoteBtn.classList.remove("hidden");
   savedRange = null;
   window.getSelection()?.removeAllRanges();
